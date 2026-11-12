@@ -1,0 +1,120 @@
+"""Train and evaluate an explainable credit-risk classification pipeline."""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from urllib.request import urlretrieve
+
+import joblib
+import numpy as np
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.inspection import permutation_importance
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import average_precision_score, classification_report, f1_score, roc_auc_score
+from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+DATA_URL = "https://archive.ics.uci.edu/ml/machine-learning-databases/statlog/german/german.data"
+COLUMNS = [
+    "checking_status", "duration_months", "credit_history", "purpose", "credit_amount",
+    "savings_status", "employment", "installment_rate", "personal_status_sex",
+    "other_debtors", "residence_since", "property_magnitude", "age_years",
+    "other_installment_plans", "housing", "existing_credits", "job", "num_dependents",
+    "telephone", "foreign_worker", "target",
+]
+NUMERIC = ["duration_months", "credit_amount", "installment_rate", "residence_since", "age_years", "existing_credits", "num_dependents"]
+
+
+def load_data(path: Path) -> pd.DataFrame:
+    """Download the public UCI German Credit data once, then load it locally."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.exists():
+        urlretrieve(DATA_URL, path)
+    df = pd.read_csv(path, sep=r"\s+", header=None, names=COLUMNS)
+    # UCI labels 1 as good credit and 2 as bad credit. Predict default risk as 1.
+    df["target"] = (df["target"] == 2).astype(int)
+    return df
+
+
+def make_preprocessor(features: pd.DataFrame) -> ColumnTransformer:
+    categorical = [column for column in features.columns if column not in NUMERIC]
+    return ColumnTransformer(
+        transformers=[
+            ("numeric", StandardScaler(), NUMERIC),
+            ("categorical", OneHotEncoder(handle_unknown="ignore"), categorical),
+        ]
+    )
+
+
+def select_model(x_train: pd.DataFrame, y_train: pd.Series) -> tuple[str, Pipeline, dict[str, float]]:
+    candidates = {
+        "logistic_regression": LogisticRegression(max_iter=2000, class_weight="balanced", random_state=42),
+        "random_forest": RandomForestClassifier(
+            n_estimators=500, min_samples_leaf=5, class_weight="balanced", random_state=42, n_jobs=-1
+        ),
+    }
+    scores: dict[str, float] = {}
+    cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+    for name, classifier in candidates.items():
+        pipeline = Pipeline([("preprocess", make_preprocessor(x_train)), ("model", classifier)])
+        scores[name] = float(cross_val_score(pipeline, x_train, y_train, scoring="roc_auc", cv=cv, n_jobs=-1).mean())
+    winner = max(scores, key=scores.get)
+    fitted = Pipeline([("preprocess", make_preprocessor(x_train)), ("model", candidates[winner])])
+    fitted.fit(x_train, y_train)
+    return winner, fitted, scores
+
+
+def fairness_summary(y_true: pd.Series, predictions: np.ndarray, age: pd.Series) -> dict[str, dict[str, float]]:
+    groups = pd.Series(np.where(age < 30, "under_30", "30_and_over"), index=y_true.index)
+    output: dict[str, dict[str, float]] = {}
+    for group in sorted(groups.unique()):
+        mask = groups == group
+        actual, predicted = y_true[mask], predictions[mask]
+        positives = max(int(actual.sum()), 1)
+        negatives = max(int((1 - actual).sum()), 1)
+        output[group] = {
+            "default_rate": round(float(actual.mean()), 4),
+            "true_positive_rate": round(float(((predicted == 1) & (actual == 1)).sum() / positives), 4),
+            "false_positive_rate": round(float(((predicted == 1) & (actual == 0)).sum() / negatives), 4),
+        }
+    return output
+
+
+def main(data_path: str, output_dir: str) -> None:
+    data = load_data(Path(data_path))
+    features, target = data.drop(columns="target"), data["target"]
+    x_train, x_test, y_train, y_test = train_test_split(
+        features, target, test_size=0.2, stratify=target, random_state=42
+    )
+    name, model, cv_scores = select_model(x_train, y_train)
+    probabilities = model.predict_proba(x_test)[:, 1]
+    predictions = (probabilities >= 0.5).astype(int)
+    metrics = {
+        "selected_model": name,
+        "cv_roc_auc": {key: round(value, 4) for key, value in cv_scores.items()},
+        "test_roc_auc": round(float(roc_auc_score(y_test, probabilities)), 4),
+        "test_average_precision": round(float(average_precision_score(y_test, probabilities)), 4),
+        "test_f1": round(float(f1_score(y_test, predictions)), 4),
+        "classification_report": classification_report(y_test, predictions, output_dict=True),
+        "fairness_by_age_group": fairness_summary(y_test, predictions, x_test["age_years"]),
+    }
+    importance = permutation_importance(model, x_test, y_test, n_repeats=30, scoring="roc_auc", random_state=42)
+    importance_frame = pd.DataFrame({"feature": x_test.columns, "importance_mean": importance.importances_mean}).sort_values("importance_mean", ascending=False)
+    destination = Path(output_dir)
+    destination.mkdir(parents=True, exist_ok=True)
+    joblib.dump(model, destination / "credit_risk_pipeline.joblib")
+    importance_frame.to_csv(destination / "permutation_importance.csv", index=False)
+    (destination / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    print(json.dumps({key: metrics[key] for key in ("selected_model", "cv_roc_auc", "test_roc_auc", "test_f1")}, indent=2))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--data-path", default="data/german_credit.data")
+    parser.add_argument("--output-dir", default="artifacts")
+    args = parser.parse_args()
+    main(args.data_path, args.output_dir)
