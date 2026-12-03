@@ -11,3 +11,6 @@ data/*.data
 *.sqlite
 *.sqlite3
 !data/.gitkeep
+client-csharp/bin/
+client-csharp/obj/
+scored_output.csv
