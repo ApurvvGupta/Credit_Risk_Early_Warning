@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Credit Risk Early Warning Console</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #121b2e;
+      --panel-alt: #18233a;
+      --border: #253452;
+      --text: #e6edf8;
+      --muted: #93a4c3;
+      --accent: #38bdf8;
+      --low: #22c55e;
+      --low-bg: rgba(34, 197, 94, 0.14);
+      --moderate: #f59e0b;
+      --moderate-bg: rgba(245, 158, 11, 0.16);
+      --high: #ef4444;
+      --high-bg: rgba(239, 68, 68, 0.16);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top right, #16233d, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .shell {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .title-block h1 {
+      margin: 0 0 4px;
+      font-size: 1.45rem;
+      letter-spacing: -0.02em;
+    }
+
+    .title-block p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+    }
+
+    .pill.ready { border-color: rgba(34, 197, 94, 0.45); color: #86efac; background: var(--low-bg); }
+    .pill.warn { border-color: rgba(245, 158, 11, 0.45); color: #fde68a; background: var(--moderate-bg); }
+
+    a.btn, button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    a.btn:hover, button:hover {
+      background: #22314f;
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+
+    button.primary:hover {
+      background: linear-gradient(135deg, #0369a1, #1d4ed8);
+    }
+
+    button.preset {
+      font-size: 0.78rem;
+      padding: 6px 10px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .kpi-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px 17px;
+    }
+
+    .kpi-label {
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .kpi-value {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    .kpi-sub {
+      color: var(--muted);
+      font-size: 0.8rem;
+      margin-top: 2px;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(360px, 1.05fr) minmax(380px, 1.15fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 1020px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .card-header h2 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    .card-sub {
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 12px;
+    }
+
+    @media (max-width: 600px) {
+      .form-grid { grid-template-columns: 1fr; }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field.full { grid-column: 1 / -1; }
+
+    label {
+      font-size: 0.77rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    input, select {
+      background: #0d1526;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.85rem;
+      width: 100%;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .submit-row {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .banner {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      margin-bottom: 14px;
+    }
+    .banner.error { display: block; background: var(--high-bg); border: 1px solid rgba(239, 68, 68, 0.4); color: #fecaca; }
+    .banner.ok { display: block; background: var(--low-bg); border: 1px solid rgba(34, 197, 94, 0.4); color: #bbf7d0; }
+
+    .result-hero {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 18px;
+      padding: 14px;
+      border-radius: 12px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .gauge-wrap {
+      width: 150px;
+      text-align: center;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .badge.low { background: var(--low-bg); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.4); }
+    .badge.moderate { background: var(--moderate-bg); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .badge.high { background: var(--high-bg); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
+    .badge.breach { background: rgba(168, 85, 247, 0.16); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.45); }
+
+    .driver-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .driver-row {
+      background: #0d1526;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+    }
+
+    .driver-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 0.84rem;
+      margin-bottom: 6px;
+    }
+
+    .driver-bar-track {
+      position: relative;
+      height: 8px;
+      background: #1b2842;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .driver-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    .driver-meta {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .alert-item {
+      border: 1px solid var(--border);
+      background: #0d1526;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+
+    .alert-item:last-child { margin-bottom: 0; }
+
+    .alert-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .summary-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .summary-row-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      margin-bottom: 4px;
+    }
+
+    .bar-bg {
+      height: 10px;
+      border-radius: 999px;
+      background: #0d1526;
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .bar-fill { height: 100%; border-radius: 999px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    tr.clickable:hover {
+      background: rgba(56, 189, 248, 0.08);
+      cursor: pointer;
+    }
+
+    .stress-box {
+      display: grid;
+      grid-template-columns: 1fr 150px auto;
+      gap: 10px;
+      align-items: end;
+    }
+
+    @media (max-width: 680px) {
+      .stress-box { grid-template-columns: 1fr; }
+    }
+
+    .muted { color: var(--muted); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="title-block">
+        <h1>Credit Risk Early Warning Console</h1>
+        <p>Calibrated default scoring, per-applicant explainability, SQL window-function analytics, and limit-breach alerts</p>
+      </div>
+      <div class="header-actions">
+        <span id="health-pill" class="pill">Checking API...</span>
+        <span id="model-pill" class="pill">Metrics loading...</span>
+        <button type="button" onclick="refreshAll()">Refresh Data</button>
+        <a class="btn" href="/docs" target="_blank" rel="noopener">Swagger /docs</a>
+      </div>
+    </header>
+
+    <div id="status-banner" class="banner"></div>
+
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Portfolio Counterparties</div>
+        <div class="kpi-value" id="kpi-counterparties">-</div>
+        <div class="kpi-sub" id="kpi-scored-sub">- scored in database</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Active Alerts</div>
+        <div class="kpi-value" id="kpi-alerts">-</div>
+        <div class="kpi-sub" id="kpi-alerts-sub">High risk or limit breach</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">High-Risk Entities</div>
+        <div class="kpi-value" id="kpi-high-risk">-</div>
+        <div class="kpi-sub">Latest probability &ge; 50%</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Avg Portfolio PD</div>
+        <div class="kpi-value" id="kpi-avg-pd">-</div>
+        <div class="kpi-sub" id="kpi-brier-sub">Calibrated model</div>
+      </div>
+    </section>
+
+    <div class="main-grid">
+      <div class="stack">
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2>Score &amp; Explain Credit Application</h2>
+              <div class="card-sub">Submit 20-feature underwriting payload to <span class="mono">POST /score</span></div>
+            </div>
+          </div>
+
+          <div class="presets">
+            <button type="button" class="preset" onclick="applyPreset('low')">Preset: Prime Low-Risk</button>
+            <button type="button" class="preset" onclick="applyPreset('moderate')">Preset: Moderate SME</button>
+            <button type="button" class="preset" onclick="applyPreset('high')">Preset: High-Risk Borrower</button>
+          </div>
+
+          <form id="score-form" onsubmit="submitScore(event)">
+            <div class="form-grid">
+              <div class="field full">
+                <label for="f-counterparty_name">Counterparty Name</label>
+                <input id="f-counterparty_name" name="counterparty_name" value="Beacon Retail Group" required />
+              </div>
+
+              <div class="field">
+                <label for="f-checking_status">Checking Account</label>
+                <select id="f-checking_status" name="checking_status">
+                  <option value="A11">&lt; 0 DM (Overdrawn) [A11]</option>
+                  <option value="A12">0 to 200 DM [A12]</option>
+                  <option value="A13">&gt;= 200 DM / Salary [A13]</option>
+                  <option value="A14">No Checking Account [A14]</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="f-duration_months">Duration (Months)</label>
+                <input id="f-duration_months" name="duration_months" type="number" min="1" max="72" value="24" required />
+              </div>
+
+              <div class="field">
+                <label for="f-credit_amount">Credit Amount (DM)</label>
+                <input id="f-credit_amount" name="credit_amount" type="number" min="1" step="any" value="3500" required />
+              </div>
+
+              <div class="field">
+                <label for="f-credit_history">Credit History</label>
+                <select id="f-credit_history" name="credit_history">
+                  <option value="A30">No credits / all paid [A30]</option>
+                  <option value="A31">Bank credits paid duly [A31]</option>
+                  <option value="A32">Existing paid duly [A32]</option>
+                  <option value="A33">Past payment delay [A33]</option>
+                  <option value="A34">Critical account [A34]</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="f-savings_status">Savings Balance</label>
+                <select id="f-savings_status" name="savings_status">
+                  <option value="A61">&lt; 100 DM [A61]</option>
+                  <option value="A62">100 - 500 DM [A62]</option>
+                  <option value="A63">500 - 1000 DM [A63]</option>
+                  <option value="A64">&gt;= 1000 DM [A64]</option>
+                  <option value="A65">Unknown / No savings [A65]</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="f-employment">Employment Tenure</label>
+                <select id="f-employment" name="employment">
+                  <option value="A71">Unemployed [A71]</option>
+                  <option value="A72">&lt; 1 year [A72]</option>
+                  <option value="A73">1 - 4 years [A73]</option>
+                  <option value="A74">4 - 7 years [A74]</option>
+                  <option value="A75">&gt;= 7 years [A75]</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="f-purpose">Loan Purpose</label>
+                <select id="f-purpose" name="purpose">
+                  <option value="A40">New car [A40]</option>
+                  <option value="A41">Used car [A41]</option>
+                  <option value="A42">Furniture [A42]</option>
+                  <option value="A43">Radio / TV [A43]</option>
+                  <option value="A46">Education [A46]</option>
+                  <option value="A49">Business [A49]</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="f-age_years">Applicant Age</label>
+                <input id="f-age_years" name="age_years" type="number" min="18" max="100" value="35" required />
+              </div>
+
+              <div class="field">
+                <label for="f-installment_rate">Installment Rate (1-4)</label>
+                <input id="f-installment_rate" name="installment_rate" type="number" min="1" max="4" value="3" required />
+              </div>
+
+              <div class="field">
+                <label for="f-housing">Housing Status</label>
+                <select id="f-housing" name="housing">
+                  <option value="A151">Rent [A151]</option>
+                  <option value="A152">Own [A152]</option>
+                  <option value="A153">Free [A153]</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="f-property_magnitude">Collateral / Property</label>
+                <select id="f-property_magnitude" name="property_magnitude">
+                  <option value="A121">Real estate [A121]</option>
+                  <option value="A122">Savings / Life ins. [A122]</option>
+                  <option value="A123">Car / Other [A123]</option>
+                  <option value="A124">No property [A124]</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="f-other_installment_plans">Other Installments</label>
+                <select id="f-other_installment_plans" name="other_installment_plans">
+                  <option value="A141">Bank [A141]</option>
+                  <option value="A142">Stores [A142]</option>
+                  <option value="A143">None [A143]</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="submit-row">
+              <span class="card-sub">Default bands: low &lt; 0.25 &middot; moderate &lt; 0.50 &middot; high &ge; 0.50</span>
+              <button type="submit" class="primary" id="score-submit-btn">Score &amp; Explain</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2>Per-Applicant Local Explanation</h2>
+              <div class="card-sub">Probability impact (&Delta;P) relative to UCI population baseline</div>
+            </div>
+            <span id="explain-score-id" class="pill">No score yet</span>
+          </div>
+
+          <div id="explanation-panel">
+            <p class="muted">Submit an application on the left to inspect its calibrated default probability and per-feature risk drivers.</p>
+          </div>
+        </section>
+      </div>
+
+      <div class="stack">
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2>Active Early-Warning Alerts</h2>
+              <div class="card-sub">Live from <span class="mono">GET /alerts</span> (high risk band OR exposure &gt; limit)</div>
+            </div>
+            <span id="alerts-count-badge" class="badge high">0 Alerts</span>
+          </div>
+          <div id="alerts-list">
+            <p class="muted">Loading alerts...</p>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2>Exposure Stress-Test Simulator</h2>
+              <div class="card-sub">Adjust counterparty exposure via <span class="mono">PUT /counterparties/{id}/exposure</span></div>
+            </div>
+          </div>
+
+          <div class="stress-box">
+            <div class="field">
+              <label for="stress-counterparty">Counterparty</label>
+              <select id="stress-counterparty" onchange="onStressCounterpartyChange()"></select>
+            </div>
+            <div class="field">
+              <label for="stress-exposure">Exposure ($)</label>
+              <input id="stress-exposure" type="number" min="0" step="any" value="0" />
+            </div>
+            <button type="button" class="primary" onclick="applyExposureUpdate()">Update Exposure</button>
+          </div>
+          <div id="stress-meta" class="card-sub" style="margin-top: 8px;"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2>Portfolio Risk Breakdown &amp; Global Drivers</h2>
+              <div class="card-sub">Latest risk-band distribution + global permutation importance</div>
+            </div>
+          </div>
+          <div id="portfolio-summary-panel" class="summary-bars"></div>
+          <hr style="border: none; border-top: 1px solid var(--border); margin: 16px 0;" />
+          <div class="card-sub" style="margin-bottom: 8px; font-weight: 600;">Top Global Permutation Importance Features</div>
+          <div id="global-importance-panel" class="summary-bars"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2>Counterparty Risk Ranking</h2>
+              <div class="card-sub">SQL <span class="mono">RANK()</span> by latest probability (click row for latest score)</div>
+            </div>
+          </div>
+          <div style="overflow-x: auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Rank</th>
+                  <th>Counterparty</th>
+                  <th>Default PD</th>
+                  <th>Band</th>
+                  <th>Exposure / Limit</th>
+                </tr>
+              </thead>
+              <tbody id="ranking-tbody">
+                <tr><td colspan="5" class="muted">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const FIXED_DEFAULTS = {
+      personal_status_sex: "A93",
+      other_debtors: "A101",
+      residence_since: 2,
+      existing_credits: 1,
+      job: "A173",
+      num_dependents: 1,
+      telephone: "A192",
+      foreign_worker: "A201",
+    };
+
+    const PRESETS = {
+      low: {
+        counterparty_name: "Apex Manufacturing Ltd",
+        checking_status: "A14",
+        duration_months: 12,
+        credit_history: "A32",
+        purpose: "A40",
+        credit_amount: 1800,
+        savings_status: "A65",
+        employment: "A75",
+        installment_rate: 2,
+        property_magnitude: "A121",
+        age_years: 44,
+        other_installment_plans: "A143",
+        housing: "A152",
+      },
+      moderate: {
+        counterparty_name: "Beacon Retail Group",
+        checking_status: "A11",
+        duration_months: 24,
+        credit_history: "A34",
+        purpose: "A43",
+        credit_amount: 3500,
+        savings_status: "A61",
+        employment: "A73",
+        installment_rate: 3,
+        property_magnitude: "A121",
+        age_years: 35,
+        other_installment_plans: "A143",
+        housing: "A152",
+      },
+      high: {
+        counterparty_name: "Frontier Tech Solutions",
+        checking_status: "A11",
+        duration_months: 48,
+        credit_history: "A30",
+        purpose: "A49",
+        credit_amount: 9500,
+        savings_status: "A61",
+        employment: "A72",
+        installment_rate: 4,
+        property_magnitude: "A124",
+        age_years: 24,
+        other_installment_plans: "A141",
+        housing: "A151",
+      },
+    };
+
+    let cachedCounterparties = [];
+
+    function escapeHtml(text) {
+      return String(text ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showBanner(msg, type = "ok") {
+      const el = document.getElementById("status-banner");
+      if (!msg) {
+        el.className = "banner";
+        el.textContent = "";
+        return;
+      }
+      el.className = `banner ${type}`;
+      el.textContent = msg;
+    }
+
+    function applyPreset(name) {
+      const p = PRESETS[name];
+      if (!p) return;
+      for (const [k, v] of Object.entries(p)) {
+        const input = document.getElementById(`f-${k}`);
+        if (input) input.value = v;
+      }
+    }
+
+    function fmtMoney(v) {
+      if (v === null || v === undefined) return "-";
+      return "$" + Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 });
+    }
+
+    function bandColor(band) {
+      if (band === "high") return "var(--high)";
+      if (band === "moderate") return "var(--moderate)";
+      return "var(--low)";
+    }
+
+    async function fetchJson(url, options) {
+      const res = await fetch(url, options);
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.detail ? JSON.stringify(data.detail) : `HTTP ${res.status}`);
+      }
+      return data;
+    }
+
+    async function refreshAll() {
+      try {
+        const [health, modelInfo, cpResp, rankingResp, summaryResp, alertsResp] = await Promise.all([
+          fetchJson("/health"),
+          fetchJson("/model-info"),
+          fetchJson("/counterparties"),
+          fetchJson("/reports/risk-ranking"),
+          fetchJson("/reports/portfolio-summary"),
+          fetchJson("/alerts"),
+        ]);
+
+        renderHealthAndModel(health, modelInfo);
+        cachedCounterparties = cpResp.counterparties || [];
+        renderCounterpartySelector(cachedCounterparties);
+        renderAlerts(alertsResp);
+        renderPortfolioSummary(summaryResp, modelInfo);
+        renderRankings(rankingResp, cachedCounterparties);
+        renderKpis(cachedCounterparties, summaryResp, alertsResp, modelInfo);
+      } catch (err) {
+        showBanner(`Failed to load dashboard data: ${err.message}`, "error");
+      }
+    }
+
+    function renderHealthAndModel(health, modelInfo) {
+      const hp = document.getElementById("health-pill");
+      if (health.status === "ready") {
+        hp.className = "pill ready";
+        hp.textContent = "API Ready";
+      } else {
+        hp.className = "pill warn";
+        hp.textContent = "Model Not Trained";
+      }
+
+      const mp = document.getElementById("model-pill");
+      if (modelInfo.available && modelInfo.metrics) {
+        const m = modelInfo.metrics;
+        mp.textContent = `${m.selected_model} · ROC-AUC ${m.test_roc_auc} · Brier ${m.test_brier_score}`;
+      } else {
+        mp.textContent = "No trained metrics";
+      }
+    }
+
+    function renderKpis(cps, summaryResp, alertsResp, modelInfo) {
+      document.getElementById("kpi-counterparties").textContent = cps.length;
+      document.getElementById("kpi-scored-sub").textContent = `${summaryResp.total_counterparties} scored counterparties`;
+      document.getElementById("kpi-alerts").textContent = alertsResp.count;
+
+      const highSummary = (summaryResp.summary || []).find(s => s.risk_band === "high");
+      document.getElementById("kpi-high-risk").textContent = highSummary ? highSummary.count : 0;
+
+      const total = summaryResp.total_counterparties || 0;
+      if (total > 0) {
+        const weighted = (summaryResp.summary || []).reduce(
+          (acc, s) => acc + Number(s.count) * Number(s.average_probability), 0
+        ) / total;
+        document.getElementById("kpi-avg-pd").textContent = `${(weighted * 100).toFixed(1)}%`;
+      } else {
+        document.getElementById("kpi-avg-pd").textContent = "-";
+      }
+
+      if (modelInfo.available && modelInfo.metrics) {
+        document.getElementById("kpi-brier-sub").textContent =
+          `PR-AUC ${modelInfo.metrics.test_average_precision} · Brier ${modelInfo.metrics.test_brier_score}`;
+      }
+    }
+
+    function renderAlerts(alertsResp) {
+      const badge = document.getElementById("alerts-count-badge");
+      badge.textContent = `${alertsResp.count} Alert${alertsResp.count === 1 ? "" : "s"}`;
+      badge.className = alertsResp.count > 0 ? "badge high" : "badge low";
+
+      const list = document.getElementById("alerts-list");
+      if (!alertsResp.alerts || alertsResp.alerts.length === 0) {
+        list.innerHTML = `<p class="muted">No counterparties are currently breaching credit limits or flagged high risk.</p>`;
+        return;
+      }
+
+      list.innerHTML = alertsResp.alerts.map(a => {
+        const tags = [];
+        if (a.reason.includes("high_risk")) tags.push(`<span class="badge high">High Risk</span>`);
+        if (a.reason.includes("limit_breach")) tags.push(`<span class="badge breach">Limit Breach</span>`);
+        const pdText = a.default_probability !== null && a.default_probability !== undefined
+          ? `PD ${(Number(a.default_probability) * 100).toFixed(2)}%`
+          : "Unscored";
+        const expText = a.limit_amount !== null && a.limit_amount !== undefined
+          ? `${fmtMoney(a.current_exposure)} / ${fmtMoney(a.limit_amount)}`
+          : "No limit configured";
+        return `
+          <div class="alert-item">
+            <div class="alert-top">
+              <strong>${escapeHtml(a.counterparty_name)}</strong>
+              <div style="display:flex;gap:6px;">${tags.join("")}</div>
+            </div>
+            <div class="card-sub">${pdText} &middot; Exposure: ${expText}</div>
+            <div class="driver-meta">${escapeHtml(a.reason)}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderCounterpartySelector(cps) {
+      const select = document.getElementById("stress-counterparty");
+      const currentVal = select.value;
+      select.innerHTML = cps.map(c =>
+        `<option value="${c.counterparty_id}">${escapeHtml(c.counterparty_name)} (${fmtMoney(c.current_exposure)} / ${fmtMoney(c.limit_amount)})</option>`
+      ).join("");
+      if (currentVal && cps.some(c => String(c.counterparty_id) === currentVal)) {
+        select.value = currentVal;
+      }
+      onStressCounterpartyChange();
+    }
+
+    function onStressCounterpartyChange() {
+      const id = Number(document.getElementById("stress-counterparty").value);
+      const cp = cachedCounterparties.find(c => c.counterparty_id === id);
+      const meta = document.getElementById("stress-meta");
+      const input = document.getElementById("stress-exposure");
+      if (!cp) {
+        meta.textContent = "";
+        return;
+      }
+      input.value = cp.current_exposure ?? 0;
+      if (cp.limit_amount !== null && cp.limit_amount !== undefined) {
+        const util = cp.limit_amount > 0 ? ((cp.current_exposure / cp.limit_amount) * 100).toFixed(1) : "0.0";
+        meta.textContent = `Credit Limit: ${fmtMoney(cp.limit_amount)} · Utilization: ${util}% ${cp.over_limit ? "(OVER LIMIT)" : ""}`;
+      } else {
+        meta.textContent = "No credit limit row configured yet (will create limit=150,000 if updated).";
+      }
+    }
+
+    async function applyExposureUpdate() {
+      const id = Number(document.getElementById("stress-counterparty").value);
+      const cp = cachedCounterparties.find(c => c.counterparty_id === id);
+      const exposure = Number(document.getElementById("stress-exposure").value);
+      if (!cp || Number.isNaN(exposure) || exposure < 0) {
+        showBanner("Enter a valid non-negative exposure amount.", "error");
+        return;
+      }
+      const payload = { current_exposure: exposure };
+      if (cp.limit_amount === null || cp.limit_amount === undefined) {
+        payload.limit_amount = 150000;
+      }
+      try {
+        const res = await fetchJson(`/counterparties/${id}/exposure`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        showBanner(
+          `Updated ${res.counterparty_name} exposure to ${fmtMoney(res.current_exposure)} (over_limit=${res.over_limit}).`,
+          "ok"
+        );
+        await refreshAll();
+      } catch (err) {
+        showBanner(`Failed to update exposure: ${err.message}`, "error");
+      }
+    }
+
+    function renderPortfolioSummary(summaryResp, modelInfo) {
+      const panel = document.getElementById("portfolio-summary-panel");
+      const total = summaryResp.total_counterparties || 0;
+      if (total === 0) {
+        panel.innerHTML = `<p class="muted">No scored counterparties yet.</p>`;
+      } else {
+        panel.innerHTML = (summaryResp.summary || []).map(row => {
+          const pct = ((row.count / total) * 100).toFixed(0);
+          return `
+            <div>
+              <div class="summary-row-head">
+                <span><span class="badge ${row.risk_band}">${escapeHtml(row.risk_band)}</span> &nbsp;${row.count} counterpart${row.count === 1 ? "y" : "ies"}</span>
+                <span class="muted">Avg PD ${(Number(row.average_probability) * 100).toFixed(2)}% (${pct}%)</span>
+              </div>
+              <div class="bar-bg">
+                <div class="bar-fill" style="width:${pct}%; background:${bandColor(row.risk_band)};"></div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const globalPanel = document.getElementById("global-importance-panel");
+      const globals = (modelInfo.top_global_features || []).slice(0, 6);
+      if (globals.length === 0) {
+        globalPanel.innerHTML = `<p class="muted">Train the model to display global permutation importance.</p>`;
+        return;
+      }
+      const maxImp = Math.max(...globals.map(g => Math.abs(g.importance_mean)), 0.01);
+      globalPanel.innerHTML = globals.map(g => {
+        const w = Math.max(4, Math.min(100, (Math.abs(g.importance_mean) / maxImp) * 100));
+        return `
+          <div>
+            <div class="summary-row-head">
+              <span class="mono">${escapeHtml(g.feature)}</span>
+              <span class="muted">+${Number(g.importance_mean).toFixed(4)} AUC drop</span>
+            </div>
+            <div class="bar-bg">
+              <div class="bar-fill" style="width:${w}%; background:var(--accent);"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderRankings(rankingResp, cps) {
+      const tbody = document.getElementById("ranking-tbody");
+      const rows = rankingResp.rankings || [];
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="muted">No scored counterparties yet. Score an application to populate ranking.</td></tr>`;
+        return;
+      }
+      const cpMap = new Map(cps.map(c => [c.counterparty_id, c]));
+      tbody.innerHTML = rows.map(r => {
+        const cp = cpMap.get(r.counterparty_id);
+        const expText = cp && cp.limit_amount !== null
+          ? `${fmtMoney(cp.current_exposure)} / ${fmtMoney(cp.limit_amount)}`
+          : "-";
+        const breachTag = cp && cp.over_limit ? ` <span class="badge breach">Over</span>` : "";
+        return `
+          <tr class="clickable" onclick="inspectCounterparty(${r.counterparty_id})">
+            <td class="mono">#${r.risk_rank}</td>
+            <td><strong>${escapeHtml(r.counterparty_name)}</strong></td>
+            <td class="mono">${(Number(r.default_probability) * 100).toFixed(2)}%</td>
+            <td><span class="badge ${r.risk_band}">${escapeHtml(r.risk_band)}</span></td>
+            <td>${expText}${breachTag}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function inspectCounterparty(id) {
+      try {
+        const latest = await fetchJson(`/counterparties/${id}/latest-score`);
+        renderExplanation({
+          score_id: latest.score_id,
+          counterparty_id: latest.counterparty_id,
+          counterparty_name: latest.counterparty_name,
+          default_probability: latest.default_probability,
+          risk_band: latest.risk_band,
+          top_drivers: [],
+          explanation_summary: `Latest stored score from ${latest.scored_at}. Re-score this counterparty on the left to generate live feature drivers.`,
+        });
+      } catch (err) {
+        showBanner(`Could not load counterparty #${id}: ${err.message}`, "error");
+      }
+    }
+
+    function renderExplanation(scored) {
+      document.getElementById("explain-score-id").textContent = `Score #${scored.score_id}`;
+      const prob = Number(scored.default_probability);
+      const pct = Math.max(0, Math.min(100, prob * 100));
+      const color = bandColor(scored.risk_band);
+      const circumference = 188.5; // pi * r for r=60 semi-circle
+      const dashOffset = circumference - (pct / 100) * circumference;
+
+      const drivers = scored.top_drivers || [];
+      const maxImpact = Math.max(...drivers.map(d => Math.abs(d.impact)), 0.05);
+
+      const driversHtml = drivers.length > 0
+        ? `<div class="driver-list">` + drivers.map(d => {
+            const isRisk = d.impact > 0;
+            const barPct = Math.max(6, Math.min(100, (Math.abs(d.impact) / maxImpact) * 100));
+            const sign = isRisk ? "+" : "";
+            const barColor = isRisk ? "var(--high)" : "var(--low)";
+            return `
+              <div class="driver-row">
+                <div class="driver-top">
+                  <strong>${escapeHtml(d.label)}: <span class="mono">${escapeHtml(d.display_value)}</span></strong>
+                  <span class="mono" style="color:${barColor}; font-weight:700;">${sign}${(d.impact * 100).toFixed(2)}% PD</span>
+                </div>
+                <div class="driver-bar-track">
+                  <div class="driver-bar-fill" style="width:${barPct}%; background:${barColor};"></div>
+                </div>
+                <div class="driver-meta">Baseline: ${escapeHtml(d.baseline_value)} &middot; ${escapeHtml(d.description)}</div>
+              </div>
+            `;
+          }).join("") + `</div>`
+        : `<p class="muted">${escapeHtml(scored.explanation_summary || "No local feature drivers available.")}</p>`;
+
+      document.getElementById("explanation-panel").innerHTML = `
+        <div class="result-hero">
+          <div class="gauge-wrap">
+            <svg viewBox="0 0 140 85" width="140" height="85">
+              <path d="M 10 75 A 60 60 0 0 1 130 75" fill="none" stroke="#253452" stroke-width="12" stroke-linecap="round" />
+              <path d="M 10 75 A 60 60 0 0 1 130 75" fill="none" stroke="${color}" stroke-width="12" stroke-linecap="round"
+                stroke-dasharray="${circumference}" stroke-dashoffset="${dashOffset.toFixed(2)}" />
+              <text x="70" y="64" text-anchor="middle" fill="#e6edf8" font-size="20" font-weight="700">${pct.toFixed(1)}%</text>
+            </svg>
+          </div>
+          <div style="flex:1; min-width: 190px;">
+            <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px;">
+              <strong style="font-size:1.08rem;">${escapeHtml(scored.counterparty_name)}</strong>
+              <span class="badge ${scored.risk_band}">${escapeHtml(scored.risk_band)}</span>
+            </div>
+            <div class="card-sub" style="margin-bottom:4px;">Counterparty ID: <span class="mono">${scored.counterparty_id}</span> &middot; Score ID: <span class="mono">${scored.score_id}</span></div>
+            <div class="card-sub">${escapeHtml(scored.explanation_summary || "")}</div>
+          </div>
+        </div>
+        ${driversHtml}
+      `;
+    }
+
+    async function submitScore(event) {
+      event.preventDefault();
+      showBanner("");
+      const btn = document.getElementById("score-submit-btn");
+      btn.disabled = true;
+      btn.textContent = "Scoring...";
+
+      const formData = new FormData(event.target);
+      const payload = { ...FIXED_DEFAULTS };
+      for (const [k, v] of formData.entries()) {
+        if (["duration_months", "age_years", "installment_rate"].includes(k)) {
+          payload[k] = Number.parseInt(v, 10);
+        } else if (k === "credit_amount") {
+          payload[k] = Number.parseFloat(v);
+        } else {
+          payload[k] = v;
+        }
+      }
+
+      try {
+        const scored = await fetchJson("/score", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        renderExplanation(scored);
+        showBanner(`Scored ${scored.counterparty_name}: ${(scored.default_probability * 100).toFixed(2)}% (${scored.risk_band}).`, "ok");
+        await refreshAll();
+      } catch (err) {
+        showBanner(`Scoring failed: ${err.message}`, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Score & Explain";
+      }
+    }
+
+    applyPreset("moderate");
+    refreshAll();
+  </script>
+</body>
+</html>

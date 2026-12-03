@@ -92,7 +92,7 @@ public sealed class CreditRiskApiClientTests : IDisposable
                 return scoreCalls switch
                 {
                     1 => JsonResponse(HttpStatusCode.OK,
-                        """{"score_id":1,"counterparty_id":1,"counterparty_name":"Alpha Corp","default_probability":0.15,"risk_band":"low"}"""),
+                        """{"score_id":1,"counterparty_id":1,"counterparty_name":"Alpha Corp","default_probability":0.15,"risk_band":"low","top_drivers":[{"feature":"checking_status","label":"Checking Account Status","display_value":"No checking account (A14)","impact":-0.08,"direction":"decreases_risk","description":"Checking Account Status reduces risk"}],"explanation_summary":"Mitigants: Checking Account Status (-0.080)"}"""),
                     2 => JsonResponse(HttpStatusCode.UnprocessableEntity,
                         """{"detail":"age_years below 18"}"""),
                     _ => JsonResponse(HttpStatusCode.OK,
@@ -122,6 +122,9 @@ public sealed class CreditRiskApiClientTests : IDisposable
         BatchScoringResult result = await batchService.RunAsync(apps, outCsv);
 
         Assert.Equal(2, result.Scored.Count);
+        Assert.NotNull(result.Scored[0].TopDrivers);
+        Assert.Single(result.Scored[0].TopDrivers!);
+        Assert.Equal("Checking Account Status", result.Scored[0].TopDrivers![0].Label);
         Assert.Single(result.Failures);
         Assert.Equal(2, result.Failures[0].RowNumber);
         Assert.Equal("Invalid Corp", result.Failures[0].CounterpartyLabel);

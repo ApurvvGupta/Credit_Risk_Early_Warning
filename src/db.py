@@ -289,6 +289,40 @@ def get_alerts(db_path: str | Path | None = None) -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
+def list_counterparties_overview(db_path: str | Path | None = None) -> list[dict[str, Any]]:
+    """Return all counterparties with credit limits and latest score (if scored)."""
+    latest_query = load_queries()["latest_scores_per_counterparty"]
+    with db_session(db_path) as conn:
+        rows = conn.execute(
+            f"""
+            SELECT
+                c.id AS counterparty_id,
+                c.name AS counterparty_name,
+                c.created_at,
+                cl.limit_amount,
+                cl.current_exposure,
+                CASE
+                    WHEN cl.limit_amount IS NOT NULL AND cl.current_exposure > cl.limit_amount THEN 1
+                    ELSE 0
+                END AS over_limit,
+                ls.score_id,
+                ls.default_probability,
+                ls.risk_band,
+                ls.scored_at
+            FROM counterparties c
+            LEFT JOIN credit_limits cl ON cl.counterparty_id = c.id
+            LEFT JOIN ({latest_query}) ls ON ls.counterparty_id = c.id
+            ORDER BY c.id ASC
+            """
+        ).fetchall()
+    result: list[dict[str, Any]] = []
+    for row in rows:
+        item = dict(row)
+        item["over_limit"] = bool(item["over_limit"])
+        result.append(item)
+    return result
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Initialize and optionally seed the SQLite database.")
     parser.add_argument("--db-path", default=None, help="Override DB_PATH (default: data/credit_risk.db)")

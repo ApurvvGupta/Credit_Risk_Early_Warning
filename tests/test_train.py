@@ -113,10 +113,15 @@ def test_training_pipeline_writes_calibrated_artifacts(tmp_path: Path) -> None:
     model_file = out_dir / "credit_risk_pipeline.joblib"
     metrics_file = out_dir / "metrics.json"
     importance_file = out_dir / "permutation_importance.csv"
+    baseline_file = out_dir / "feature_baseline.json"
 
     assert model_file.exists()
     assert metrics_file.exists()
     assert importance_file.exists()
+    assert baseline_file.exists()
+
+    baseline = json.loads(baseline_file.read_text(encoding="utf-8"))
+    assert len(baseline) == 20
 
     metrics = json.loads(metrics_file.read_text(encoding="utf-8"))
     assert metrics["selected_model"] in {"logistic_regression", "random_forest"}

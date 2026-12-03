@@ -25,6 +25,8 @@ from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
+from src.explain import compute_baseline_from_frame
+
 DATA_URL = "https://archive.ics.uci.edu/ml/machine-learning-databases/statlog/german/german.data"
 COLUMNS = [
     "checking_status", "duration_months", "credit_history", "purpose", "credit_amount",
@@ -61,14 +63,14 @@ def select_model(x_train: pd.DataFrame, y_train: pd.Series) -> tuple[str, Pipeli
     candidates = {
         "logistic_regression": LogisticRegression(max_iter=2000, class_weight="balanced", random_state=42),
         "random_forest": RandomForestClassifier(
-            n_estimators=500, min_samples_leaf=5, class_weight="balanced", random_state=42, n_jobs=-1
+            n_estimators=500, min_samples_leaf=5, class_weight="balanced", random_state=42, n_jobs=1
         ),
     }
     scores: dict[str, float] = {}
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
     for name, classifier in candidates.items():
         pipeline = Pipeline([("preprocess", make_preprocessor(x_train)), ("model", classifier)])
-        scores[name] = float(cross_val_score(pipeline, x_train, y_train, scoring="roc_auc", cv=cv, n_jobs=-1).mean())
+        scores[name] = float(cross_val_score(pipeline, x_train, y_train, scoring="roc_auc", cv=cv, n_jobs=1).mean())
     winner = max(scores, key=scores.get)
     fitted = Pipeline([("preprocess", make_preprocessor(x_train)), ("model", candidates[winner])])
     fitted.fit(x_train, y_train)
@@ -144,6 +146,8 @@ def main(data_path: str, output_dir: str) -> None:
     destination.mkdir(parents=True, exist_ok=True)
     joblib.dump(model, destination / "credit_risk_pipeline.joblib")
     importance_frame.to_csv(destination / "permutation_importance.csv", index=False)
+    baseline = compute_baseline_from_frame(x_train)
+    (destination / "feature_baseline.json").write_text(json.dumps(baseline, indent=2), encoding="utf-8")
     (destination / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
     print(
         json.dumps(

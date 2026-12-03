@@ -29,12 +29,23 @@ public sealed record CreditApplicationRequest(
     [property: JsonPropertyName("foreign_worker")] string ForeignWorker
 );
 
+public sealed record FeatureContribution(
+    [property: JsonPropertyName("feature")] string Feature,
+    [property: JsonPropertyName("label")] string Label,
+    [property: JsonPropertyName("display_value")] string DisplayValue,
+    [property: JsonPropertyName("impact")] double Impact,
+    [property: JsonPropertyName("direction")] string Direction,
+    [property: JsonPropertyName("description")] string Description
+);
+
 public sealed record ScoreResponse(
     [property: JsonPropertyName("score_id")] int ScoreId,
     [property: JsonPropertyName("counterparty_id")] int CounterpartyId,
     [property: JsonPropertyName("counterparty_name")] string CounterpartyName,
     [property: JsonPropertyName("default_probability")] double DefaultProbability,
-    [property: JsonPropertyName("risk_band")] string RiskBand
+    [property: JsonPropertyName("risk_band")] string RiskBand,
+    [property: JsonPropertyName("top_drivers")] IReadOnlyList<FeatureContribution>? TopDrivers = null,
+    [property: JsonPropertyName("explanation_summary")] string? ExplanationSummary = null
 );
 
 public sealed record AlertItem(

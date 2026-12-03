@@ -340,3 +340,68 @@ def test_database_constraints_and_idempotent_seed(temp_db: Path) -> None:
                 "INSERT INTO credit_scores (counterparty_id, default_probability, risk_band) VALUES (?, ?, ?)",
                 (9999, 0.5, "high"),
             )
+
+
+def test_dashboard_counterparties_and_model_info_endpoints(
+    client: TestClient,
+    temp_db: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    dashboard_resp = client.get("/")
+    assert dashboard_resp.status_code == 200
+    assert "text/html" in dashboard_resp.headers["content-type"]
+    assert "Credit Risk Early Warning Console" in dashboard_resp.text
+
+    seed_db(temp_db)
+    cp_resp = client.get("/counterparties")
+    assert cp_resp.status_code == 200
+    cp_body = cp_resp.json()
+    assert cp_body["count"] == 10
+    granite = next(c for c in cp_body["counterparties"] if c["counterparty_name"] == "Granite Construction Co")
+    assert granite["over_limit"] is True
+
+    # Point MODEL_PATH into tmp_path with no metrics.json to verify graceful fallback.
+    monkeypatch.setattr(api, "MODEL_PATH", tmp_path / "model.joblib")
+    missing_info = client.get("/model-info")
+    assert missing_info.status_code == 200
+    assert missing_info.json()["available"] is False
+
+
+def test_score_returns_per_applicant_explanations_for_sklearn_model(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import Pipeline
+    from src.train import make_preprocessor
+
+    good = valid_application(checking_status="A14", duration_months=6, credit_amount=800.0, age_years=50)
+    bad = valid_application(checking_status="A11", duration_months=48, credit_amount=9500.0, age_years=22)
+    rows = [good, bad] * 4
+    labels = [0, 1] * 4
+    frame = pd.DataFrame(rows)
+    sklearn_pipe = Pipeline([("preprocess", make_preprocessor(frame)), ("model", LogisticRegression())])
+    sklearn_pipe.fit(frame, labels)
+
+    monkeypatch.setattr(api, "model", sklearn_pipe)
+    response = client.post(
+        "/score",
+        json=valid_application(
+            counterparty_name="Explain Test Corp",
+            checking_status="A11",
+            duration_months=48,
+            credit_amount=9500.0,
+            age_years=22,
+        ),
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body["top_drivers"]) > 0
+    impacts = [abs(d["impact"]) for d in body["top_drivers"]]
+    assert impacts == sorted(impacts, reverse=True)
+    assert all(
+        {"feature", "label", "display_value", "impact", "direction", "description"} <= set(d)
+        for d in body["top_drivers"]
+    )
+    assert isinstance(body["explanation_summary"], str) and body["explanation_summary"]

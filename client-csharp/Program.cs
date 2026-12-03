@@ -149,21 +149,28 @@ public static class Program
 
     private static void PrintScoresTable(IReadOnlyList<ScoreResponse> results)
     {
-        const int nameWidth = 30;
-        const int probWidth = 12;
-        const int bandWidth = 10;
+        const int nameWidth = 28;
+        const int probWidth = 11;
+        const int bandWidth = 9;
 
         Console.WriteLine("=== Batch Credit Risk Scores ===");
         Console.WriteLine(
-            $"{"Counterparty",-nameWidth} | {"Probability",probWidth} | {"Risk Band",-bandWidth} | Score ID"
+            $"{"Counterparty",-nameWidth} | {"Probability",probWidth} | {"Risk Band",-bandWidth} | {"Score ID",8} | Top Driver"
         );
-        Console.WriteLine(new string('-', nameWidth + probWidth + bandWidth + 18));
+        Console.WriteLine(new string('-', nameWidth + probWidth + bandWidth + 56));
 
         foreach (ScoreResponse row in results)
         {
             string probText = row.DefaultProbability.ToString("0.0000", CultureInfo.InvariantCulture);
+            string topDriver = "-";
+            if (row.TopDrivers is { Count: > 0 })
+            {
+                FeatureContribution top = row.TopDrivers[0];
+                string sign = top.Impact > 0 ? "+" : "";
+                topDriver = $"{top.Label} ({sign}{top.Impact.ToString("0.0000", CultureInfo.InvariantCulture)})";
+            }
             Console.WriteLine(
-                $"{Truncate(row.CounterpartyName, nameWidth),-nameWidth} | {probText,probWidth} | {row.RiskBand,-bandWidth} | {row.ScoreId}"
+                $"{Truncate(row.CounterpartyName, nameWidth),-nameWidth} | {probText,probWidth} | {row.RiskBand,-bandWidth} | {row.ScoreId,8} | {topDriver}"
             );
         }
     }

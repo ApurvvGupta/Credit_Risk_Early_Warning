@@ -5,10 +5,10 @@ An end-to-end credit-risk scoring, portfolio monitoring, and early-warning platf
 ## What It Demonstrates
 
 - **Credit-default modeling & calibration:** Reproducible ingestion of the UCI German Credit dataset (`src/train.py`), comparing Logistic Regression and Random Forest via 5-fold stratified cross-validation (`roc_auc`), followed by Platt sigmoid calibration (`CalibratedClassifierCV`) with Brier score tracking.
-- **Explainability & fairness diagnostics:** Global permutation importance (`artifacts/permutation_importance.csv`) and age-group fairness reporting (`under_30` vs `30_and_over`).
+- **Explainability & fairness diagnostics:** Global permutation importance (`artifacts/permutation_importance.csv`), per-applicant local feature attribution (`src/explain.py`), and age-group fairness reporting (`under_30` vs `30_and_over`).
 - **Normalized SQLite persistence:** Counterparties, time-indexed credit scores, and credit limits/exposures with foreign-key enforcement and WAL concurrency (`db/schema.sql`, `db/seed.sql`, `src/db.py`).
 - **SQL window-function analytics & alerts:** `ROW_NUMBER()` for latest counterparty scores, `RANK()` for portfolio risk ranking, portfolio risk-band aggregation, and automated high-risk / limit-breach alerting (`db/queries.sql`).
-- **FastAPI REST service:** Typed Pydantic request validation, score persistence, exposure updates, reporting endpoints, and health checks (`src/api.py`).
+- **FastAPI REST service & live web console:** Interactive Risk Operations Dashboard at `GET /` (`src/static/index.html`) plus Swagger `/docs` and typed Pydantic endpoints (`src/api.py`) returning calibrated probabilities and per-applicant risk drivers.
 - **Cross-platform .NET 8 integration:** Async C# console client using `HttpClient`, immutable `record` DTOs, and per-row resilient batch scoring (`client-csharp/`), backed by xUnit tests (`client-csharp.Tests/`).
 - **Drift monitoring, CI & containers:** Numeric PSI drift CLI (`src/monitoring.py`), automated `pytest` + xUnit suites (`tests/`, `client-csharp.Tests/`), GitHub Actions CI (`.github/workflows/ci.yml`), and `Dockerfile`.
 
@@ -41,7 +41,10 @@ Risk bands map default probability $p$ as:
 - `moderate`: $0.25 \le p < 0.50$
 - `low`: $p < 0.25$
 
-## API Endpoints
+## API Endpoints & Live Dashboard
+
+### `GET /` (Live Risk Operations Console)
+Serves the interactive frontend dashboard (`src/static/index.html`) featuring a live application scorer with per-applicant local explanation waterfall charts, active alert monitoring, interactive exposure stress-testing (`PUT /counterparties/{id}/exposure`), risk ranking (`RANK()`), and global model metrics. Open `http://127.0.0.1:8000` in your browser while the API is running (interactive API docs remain at `/docs`).
 
 ### `GET /health`
 Returns model readiness (`"ready"` or `"model_not_trained"`).
@@ -50,8 +53,12 @@ Returns model readiness (`"ready"` or `"model_not_trained"`).
 curl -s http://127.0.0.1:8000/health
 ```
 
+### `GET /model-info` & `GET /counterparties`
+- `GET /model-info`: Returns saved model metrics (`artifacts/metrics.json`) and top global permutation-importance features.
+- `GET /counterparties`: Returns all counterparties with credit limits, exposure utilization, and latest score.
+
 ### `POST /score`
-Scores a 20-feature credit application, optionally linking to `counterparty_id` or creating/reusing `counterparty_name` (defaults to `"Unassigned"` if both are omitted), persists the row in `credit_scores`, and returns `score_id`.
+Scores a 20-feature credit application, optionally linking to `counterparty_id` or creating/reusing `counterparty_name` (defaults to `"Unassigned"` if both are omitted), persists the row in `credit_scores`, and returns `score_id` alongside per-applicant `top_drivers` and `explanation_summary`.
 
 ```bash
 curl -s -X POST http://127.0.0.1:8000/score \
