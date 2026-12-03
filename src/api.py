@@ -9,13 +9,16 @@ from typing import Any
 
 import joblib
 import pandas as pd
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Path as ApiPath
 from pydantic import BaseModel, Field, field_validator
 
 from src.db import (
     ensure_db_initialized,
     get_counterparty,
+    get_latest_score,
     get_or_create_counterparty,
+    get_portfolio_summary,
+    get_risk_ranking,
     record_credit_score,
 )
 
@@ -109,3 +112,35 @@ def score(application: CreditApplication) -> dict[str, int | float | str]:
         "default_probability": rounded_probability,
         "risk_band": band,
     }
+
+
+@app.get("/counterparties/{counterparty_id}/latest-score")
+def latest_score(counterparty_id: int = ApiPath(..., ge=1)) -> dict[str, Any]:
+    ensure_db_initialized()
+    if get_counterparty(counterparty_id) is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Counterparty {counterparty_id} not found.",
+        )
+    latest = get_latest_score(counterparty_id)
+    if latest is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No credit scores found for counterparty {counterparty_id}.",
+        )
+    return latest
+
+
+@app.get("/reports/risk-ranking")
+def risk_ranking() -> dict[str, Any]:
+    ensure_db_initialized()
+    rankings = get_risk_ranking()
+    return {"count": len(rankings), "rankings": rankings}
+
+
+@app.get("/reports/portfolio-summary")
+def portfolio_summary() -> dict[str, Any]:
+    ensure_db_initialized()
+    summary = get_portfolio_summary()
+    total = sum(int(row["count"]) for row in summary)
+    return {"total_counterparties": total, "summary": summary}

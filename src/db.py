@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import os
 import sqlite3
 from collections.abc import Iterator
@@ -13,6 +14,26 @@ DEFAULT_DB_PATH = Path("data/credit_risk.db")
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_PATH = REPO_ROOT / "db" / "schema.sql"
 SEED_PATH = REPO_ROOT / "db" / "seed.sql"
+QUERIES_PATH = REPO_ROOT / "db" / "queries.sql"
+
+
+@functools.lru_cache(maxsize=1)
+def load_queries(path: Path = QUERIES_PATH) -> dict[str, str]:
+    """Load named SQL queries demarcated by '-- name: <key>' from db/queries.sql."""
+    queries: dict[str, str] = {}
+    current_name: str | None = None
+    buffer: list[str] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("-- name:"):
+            if current_name is not None:
+                queries[current_name] = "\n".join(buffer).strip().rstrip(";")
+            current_name = line.split(":", 1)[1].strip()
+            buffer = []
+        elif current_name is not None:
+            buffer.append(line)
+    if current_name is not None:
+        queries[current_name] = "\n".join(buffer).strip().rstrip(";")
+    return queries
 
 
 def get_db_path(db_path: str | Path | None = None) -> Path:
@@ -202,6 +223,35 @@ def record_credit_score(
             (cursor.lastrowid,),
         ).fetchone()
     return dict(row)
+
+
+def get_latest_score(
+    counterparty_id: int, db_path: str | Path | None = None
+) -> dict[str, Any] | None:
+    """Return the latest credit score row for a counterparty using db/queries.sql."""
+    base_query = load_queries()["latest_scores_per_counterparty"]
+    with db_session(db_path) as conn:
+        row = conn.execute(
+            f"SELECT * FROM ({base_query}) WHERE counterparty_id = ?",
+            (counterparty_id,),
+        ).fetchone()
+    return dict(row) if row is not None else None
+
+
+def get_risk_ranking(db_path: str | Path | None = None) -> list[dict[str, Any]]:
+    """Return counterparties ranked by latest default probability descending."""
+    query = load_queries()["risk_ranking"]
+    with db_session(db_path) as conn:
+        rows = conn.execute(query).fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_portfolio_summary(db_path: str | Path | None = None) -> list[dict[str, Any]]:
+    """Return counterparty count and average default probability grouped by risk band."""
+    query = load_queries()["portfolio_summary"]
+    with db_session(db_path) as conn:
+        rows = conn.execute(query).fetchall()
+    return [dict(row) for row in rows]
 
 
 if __name__ == "__main__":
