@@ -1,20 +1,41 @@
-"""Minimal FastAPI service for credit-risk scoring."""
+"""FastAPI service for credit-risk scoring and persistence."""
 from __future__ import annotations
 
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 
 import joblib
 import pandas as pd
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from src.db import (
+    ensure_db_initialized,
+    get_counterparty,
+    get_or_create_counterparty,
+    record_credit_score,
+)
 
 MODEL_PATH = Path(os.getenv("MODEL_PATH", "artifacts/credit_risk_pipeline.joblib"))
-app = FastAPI(title="Credit Risk Early Warning API", version="1.0.0")
 model = joblib.load(MODEL_PATH) if MODEL_PATH.exists() else None
 
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Ensure the SQLite schema is initialized before serving requests."""
+    ensure_db_initialized()
+    yield
+
+
+app = FastAPI(title="Credit Risk Early Warning API", version="1.0.0", lifespan=lifespan)
+
+
 class CreditApplication(BaseModel):
+    counterparty_id: int | None = Field(default=None, ge=1)
+    counterparty_name: str | None = None
     checking_status: str
     duration_months: int = Field(ge=1, le=72)
     credit_history: str
@@ -36,6 +57,31 @@ class CreditApplication(BaseModel):
     telephone: str
     foreign_worker: str
 
+    @field_validator("counterparty_name")
+    @classmethod
+    def validate_counterparty_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("counterparty_name must not be blank.")
+        return stripped
+
+
+def _resolve_counterparty(application: CreditApplication) -> dict[str, Any]:
+    """Resolve an existing counterparty by id, or look up/create by name."""
+    if application.counterparty_id is not None:
+        counterparty = get_counterparty(application.counterparty_id)
+        if counterparty is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Counterparty {application.counterparty_id} not found.",
+            )
+        return counterparty
+    if application.counterparty_name is not None:
+        return get_or_create_counterparty(application.counterparty_name)
+    return get_or_create_counterparty("Unassigned")
+
 
 @app.get("/health")
 def health() -> dict[str, str]:
@@ -43,9 +89,23 @@ def health() -> dict[str, str]:
 
 
 @app.post("/score")
-def score(application: CreditApplication) -> dict[str, float | str]:
+def score(application: CreditApplication) -> dict[str, int | float | str]:
     if model is None:
         raise HTTPException(status_code=503, detail="Train the model before serving predictions.")
-    probability = float(model.predict_proba(pd.DataFrame([application.model_dump()]))[:, 1][0])
+
+    ensure_db_initialized()
+    counterparty = _resolve_counterparty(application)
+
+    features = application.model_dump(exclude={"counterparty_id", "counterparty_name"})
+    probability = float(model.predict_proba(pd.DataFrame([features]))[:, 1][0])
     band = "high" if probability >= 0.5 else "moderate" if probability >= 0.25 else "low"
-    return {"default_probability": round(probability, 4), "risk_band": band}
+    rounded_probability = round(probability, 4)
+
+    saved = record_credit_score(counterparty["id"], rounded_probability, band)
+    return {
+        "score_id": saved["id"],
+        "counterparty_id": counterparty["id"],
+        "counterparty_name": counterparty["name"],
+        "default_probability": rounded_probability,
+        "risk_band": band,
+    }

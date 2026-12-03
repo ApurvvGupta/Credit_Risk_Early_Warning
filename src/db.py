@@ -58,6 +58,18 @@ def init_db(db_path: str | Path | None = None) -> Path:
     return resolved
 
 
+def ensure_db_initialized(db_path: str | Path | None = None) -> Path:
+    """Initialize the schema if the counterparties table does not yet exist."""
+    resolved = get_db_path(db_path)
+    with db_session(resolved) as conn:
+        exists = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='counterparties'"
+        ).fetchone()
+    if exists is None:
+        return init_db(resolved)
+    return resolved
+
+
 def seed_db(db_path: str | Path | None = None) -> Path:
     """Initialize schema if needed and load sample counterparties and credit limits."""
     resolved = init_db(db_path)
