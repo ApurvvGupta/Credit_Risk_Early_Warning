@@ -14,12 +14,14 @@ from pydantic import BaseModel, Field, field_validator
 
 from src.db import (
     ensure_db_initialized,
+    get_alerts,
     get_counterparty,
     get_latest_score,
     get_or_create_counterparty,
     get_portfolio_summary,
     get_risk_ranking,
     record_credit_score,
+    update_counterparty_exposure,
 )
 
 MODEL_PATH = Path(os.getenv("MODEL_PATH", "artifacts/credit_risk_pipeline.joblib"))
@@ -69,6 +71,11 @@ class CreditApplication(BaseModel):
         if not stripped:
             raise ValueError("counterparty_name must not be blank.")
         return stripped
+
+
+class ExposureUpdate(BaseModel):
+    current_exposure: float = Field(ge=0)
+    limit_amount: float | None = Field(default=None, ge=0)
 
 
 def _resolve_counterparty(application: CreditApplication) -> dict[str, Any]:
@@ -144,3 +151,41 @@ def portfolio_summary() -> dict[str, Any]:
     summary = get_portfolio_summary()
     total = sum(int(row["count"]) for row in summary)
     return {"total_counterparties": total, "summary": summary}
+
+
+@app.put("/counterparties/{counterparty_id}/exposure")
+def update_exposure(
+    payload: ExposureUpdate,
+    counterparty_id: int = ApiPath(..., ge=1),
+) -> dict[str, Any]:
+    ensure_db_initialized()
+    counterparty = get_counterparty(counterparty_id)
+    if counterparty is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Counterparty {counterparty_id} not found.",
+        )
+    updated = update_counterparty_exposure(
+        counterparty_id,
+        payload.current_exposure,
+        payload.limit_amount,
+    )
+    if updated is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Credit limit not found for counterparty {counterparty_id}. Supply limit_amount to create one.",
+        )
+    return {
+        "counterparty_id": counterparty["id"],
+        "counterparty_name": counterparty["name"],
+        "limit_amount": updated["limit_amount"],
+        "current_exposure": updated["current_exposure"],
+        "over_limit": updated["current_exposure"] > updated["limit_amount"],
+    }
+
+
+@app.get("/alerts")
+def alerts() -> dict[str, Any]:
+    ensure_db_initialized()
+    items = get_alerts()
+    return {"count": len(items), "alerts": items}

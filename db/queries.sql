@@ -80,3 +80,44 @@ ORDER BY CASE risk_band
     WHEN 'moderate' THEN 2
     ELSE 3
 END;
+
+-- name: alerts
+WITH latest_scores AS (
+    SELECT
+        cs.counterparty_id,
+        cs.id AS score_id,
+        cs.default_probability,
+        cs.risk_band,
+        cs.scored_at,
+        ROW_NUMBER() OVER (
+            PARTITION BY cs.counterparty_id
+            ORDER BY cs.scored_at DESC, cs.id DESC
+        ) AS rn
+    FROM credit_scores cs
+)
+SELECT
+    c.id AS counterparty_id,
+    c.name AS counterparty_name,
+    ls.score_id,
+    ls.default_probability,
+    ls.risk_band,
+    ls.scored_at,
+    cl.limit_amount,
+    cl.current_exposure,
+    CASE
+        WHEN ls.risk_band = 'high'
+            AND cl.limit_amount IS NOT NULL
+            AND cl.current_exposure > cl.limit_amount
+            THEN 'high_risk: latest risk band is high; limit_breach: current_exposure exceeds limit_amount'
+        WHEN ls.risk_band = 'high'
+            THEN 'high_risk: latest risk band is high'
+        ELSE 'limit_breach: current_exposure exceeds limit_amount'
+    END AS reason
+FROM counterparties c
+LEFT JOIN latest_scores ls
+    ON ls.counterparty_id = c.id AND ls.rn = 1
+LEFT JOIN credit_limits cl
+    ON cl.counterparty_id = c.id
+WHERE ls.risk_band = 'high'
+   OR (cl.limit_amount IS NOT NULL AND cl.current_exposure > cl.limit_amount)
+ORDER BY c.id ASC;

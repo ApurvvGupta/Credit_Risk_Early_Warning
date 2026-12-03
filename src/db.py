@@ -254,6 +254,37 @@ def get_portfolio_summary(db_path: str | Path | None = None) -> list[dict[str, A
     return [dict(row) for row in rows]
 
 
+def update_counterparty_exposure(
+    counterparty_id: int,
+    current_exposure: float,
+    limit_amount: float | None = None,
+    db_path: str | Path | None = None,
+) -> dict[str, Any] | None:
+    """Update current_exposure (and optionally limit_amount) for a counterparty."""
+    if limit_amount is not None:
+        return set_credit_limit(counterparty_id, limit_amount, current_exposure, db_path=db_path)
+    with db_session(db_path) as conn:
+        cursor = conn.execute(
+            "UPDATE credit_limits SET current_exposure = ? WHERE counterparty_id = ?",
+            (current_exposure, counterparty_id),
+        )
+        if cursor.rowcount == 0:
+            return None
+        row = conn.execute(
+            "SELECT counterparty_id, limit_amount, current_exposure FROM credit_limits WHERE counterparty_id = ?",
+            (counterparty_id,),
+        ).fetchone()
+    return dict(row)
+
+
+def get_alerts(db_path: str | Path | None = None) -> list[dict[str, Any]]:
+    """Return counterparties flagged for high risk band or credit limit breach."""
+    query = load_queries()["alerts"]
+    with db_session(db_path) as conn:
+        rows = conn.execute(query).fetchall()
+    return [dict(row) for row in rows]
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Initialize and optionally seed the SQLite database.")
     parser.add_argument("--db-path", default=None, help="Override DB_PATH (default: data/credit_risk.db)")
