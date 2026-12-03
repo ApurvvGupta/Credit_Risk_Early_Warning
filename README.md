@@ -163,7 +163,17 @@ Uses `DB_PATH` if set, otherwise `data/credit_risk.db`, enabling `PRAGMA foreign
 uvicorn src.api:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-Or run via Docker (mounting local `artifacts/` and `data/`):
+Or run the full stack via **Docker / Docker Compose** (automatically seeds `data/credit_risk.db` and trains the calibrated pipeline on first launch if `artifacts/` is empty):
+
+```bash
+# Start the FastAPI + SQLite API container
+docker compose up --build
+
+# In another terminal (or one-shot), run the containerized C# .NET 8 batch client
+docker compose --profile client run --rm client
+```
+
+Or build and run the API container standalone (mounting local `artifacts/` and `data/`):
 
 ```bash
 docker build -t credit-risk-api .

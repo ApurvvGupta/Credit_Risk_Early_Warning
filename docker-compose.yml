@@ -1,0 +1,38 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      DB_PATH: /app/data/credit_risk.db
+      MODEL_PATH: /app/artifacts/credit_risk_pipeline.joblib
+      AUTO_TRAIN: ${AUTO_TRAIN:-true}
+    volumes:
+      - ./artifacts:/app/artifacts
+      - ./data:/app/data
+    command:
+      - sh
+      - -c
+      - |
+        if [ ! -f "$${DB_PATH}" ]; then python -m src.db --seed; fi &&
+        if [ ! -f "$${MODEL_PATH}" ] && [ "$${AUTO_TRAIN}" = "true" ]; then python -m src.train; fi &&
+        exec uvicorn src.api:app --host 0.0.0.0 --port 8000
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+
+  client:
+    profiles: ["client"]
+    build:
+      context: ./client-csharp
+      dockerfile: Dockerfile
+    environment:
+      CREDIT_RISK_API_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
