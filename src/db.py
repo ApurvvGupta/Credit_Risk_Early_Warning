@@ -1,0 +1,207 @@
+"""SQLite database connection handling, schema initialization, and query helpers."""
+from __future__ import annotations
+
+import argparse
+import os
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+DEFAULT_DB_PATH = Path("data/credit_risk.db")
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SCHEMA_PATH = REPO_ROOT / "db" / "schema.sql"
+SEED_PATH = REPO_ROOT / "db" / "seed.sql"
+
+
+def get_db_path(db_path: str | Path | None = None) -> Path:
+    """Resolve the SQLite database path from an explicit argument or DB_PATH env var."""
+    if db_path is not None:
+        return Path(db_path)
+    return Path(os.getenv("DB_PATH", str(DEFAULT_DB_PATH)))
+
+
+def get_connection(db_path: str | Path | None = None) -> sqlite3.Connection:
+    """Open a SQLite connection with Row mapping and foreign-key enforcement enabled."""
+    resolved = get_db_path(db_path)
+    if str(resolved) != ":memory:":
+        resolved.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(resolved)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON;")
+    return conn
+
+
+@contextmanager
+def db_session(db_path: str | Path | None = None) -> Iterator[sqlite3.Connection]:
+    """Provide a transactional SQLite session that commits or rolls back and always closes."""
+    conn = get_connection(db_path)
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def init_db(db_path: str | Path | None = None) -> Path:
+    """Apply db/schema.sql to the target SQLite database and return its path."""
+    resolved = get_db_path(db_path)
+    schema_sql = SCHEMA_PATH.read_text(encoding="utf-8")
+    with db_session(resolved) as conn:
+        conn.executescript(schema_sql)
+        # Re-assert foreign keys after executescript() completes.
+        conn.execute("PRAGMA foreign_keys = ON;")
+    return resolved
+
+
+def seed_db(db_path: str | Path | None = None) -> Path:
+    """Initialize schema if needed and load sample counterparties and credit limits."""
+    resolved = init_db(db_path)
+    seed_sql = SEED_PATH.read_text(encoding="utf-8")
+    with db_session(resolved) as conn:
+        conn.executescript(seed_sql)
+        conn.execute("PRAGMA foreign_keys = ON;")
+    return resolved
+
+
+def create_counterparty(name: str, db_path: str | Path | None = None) -> dict[str, Any]:
+    """Insert a new counterparty and return the created row as a dictionary."""
+    clean_name = name.strip()
+    if not clean_name:
+        raise ValueError("Counterparty name must not be empty.")
+    with db_session(db_path) as conn:
+        cursor = conn.execute(
+            "INSERT INTO counterparties (name) VALUES (?)",
+            (clean_name,),
+        )
+        row = conn.execute(
+            "SELECT id, name, created_at FROM counterparties WHERE id = ?",
+            (cursor.lastrowid,),
+        ).fetchone()
+    return dict(row)
+
+
+def get_or_create_counterparty(name: str, db_path: str | Path | None = None) -> dict[str, Any]:
+    """Fetch an existing counterparty by name or create one if it does not exist."""
+    clean_name = name.strip()
+    if not clean_name:
+        raise ValueError("Counterparty name must not be empty.")
+    with db_session(db_path) as conn:
+        conn.execute(
+            "INSERT INTO counterparties (name) VALUES (?) ON CONFLICT(name) DO NOTHING",
+            (clean_name,),
+        )
+        row = conn.execute(
+            "SELECT id, name, created_at FROM counterparties WHERE name = ?",
+            (clean_name,),
+        ).fetchone()
+    return dict(row)
+
+
+def get_counterparty(counterparty_id: int, db_path: str | Path | None = None) -> dict[str, Any] | None:
+    """Return a single counterparty by id, or None if not found."""
+    with db_session(db_path) as conn:
+        row = conn.execute(
+            "SELECT id, name, created_at FROM counterparties WHERE id = ?",
+            (counterparty_id,),
+        ).fetchone()
+    return dict(row) if row is not None else None
+
+
+def list_counterparties(db_path: str | Path | None = None) -> list[dict[str, Any]]:
+    """Return all counterparties joined with their optional credit limits, ordered by id."""
+    with db_session(db_path) as conn:
+        rows = conn.execute(
+            """
+            SELECT
+                c.id,
+                c.name,
+                c.created_at,
+                cl.limit_amount,
+                cl.current_exposure
+            FROM counterparties c
+            LEFT JOIN credit_limits cl ON cl.counterparty_id = c.id
+            ORDER BY c.id
+            """
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def set_credit_limit(
+    counterparty_id: int,
+    limit_amount: float,
+    current_exposure: float = 0.0,
+    db_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Insert or update a counterparty's credit limit and current exposure."""
+    with db_session(db_path) as conn:
+        conn.execute(
+            """
+            INSERT INTO credit_limits (counterparty_id, limit_amount, current_exposure)
+            VALUES (?, ?, ?)
+            ON CONFLICT(counterparty_id) DO UPDATE SET
+                limit_amount = excluded.limit_amount,
+                current_exposure = excluded.current_exposure
+            """,
+            (counterparty_id, limit_amount, current_exposure),
+        )
+        row = conn.execute(
+            "SELECT counterparty_id, limit_amount, current_exposure FROM credit_limits WHERE counterparty_id = ?",
+            (counterparty_id,),
+        ).fetchone()
+    return dict(row)
+
+
+def get_credit_limit(counterparty_id: int, db_path: str | Path | None = None) -> dict[str, Any] | None:
+    """Return the credit limit record for a counterparty, or None if unset."""
+    with db_session(db_path) as conn:
+        row = conn.execute(
+            "SELECT counterparty_id, limit_amount, current_exposure FROM credit_limits WHERE counterparty_id = ?",
+            (counterparty_id,),
+        ).fetchone()
+    return dict(row) if row is not None else None
+
+
+def record_credit_score(
+    counterparty_id: int,
+    default_probability: float,
+    risk_band: str,
+    db_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Persist a credit score row for an existing counterparty and return the inserted record."""
+    with db_session(db_path) as conn:
+        cursor = conn.execute(
+            """
+            INSERT INTO credit_scores (counterparty_id, default_probability, risk_band)
+            VALUES (?, ?, ?)
+            """,
+            (counterparty_id, default_probability, risk_band),
+        )
+        row = conn.execute(
+            """
+            SELECT id, counterparty_id, default_probability, risk_band, scored_at
+            FROM credit_scores
+            WHERE id = ?
+            """,
+            (cursor.lastrowid,),
+        ).fetchone()
+    return dict(row)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Initialize and optionally seed the SQLite database.")
+    parser.add_argument("--db-path", default=None, help="Override DB_PATH (default: data/credit_risk.db)")
+    parser.add_argument("--seed", action="store_true", help="Also load sample data from db/seed.sql")
+    args = parser.parse_args()
+
+    target = seed_db(args.db_path) if args.seed else init_db(args.db_path)
+    rows = list_counterparties(target)
+    print(f"Database ready at {target} ({len(rows)} counterparties)")
+    for item in rows:
+        print(
+            f"  [{item['id']}] {item['name']} | limit={item['limit_amount']} | exposure={item['current_exposure']}"
+        )
