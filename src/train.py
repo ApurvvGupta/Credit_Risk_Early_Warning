@@ -9,11 +9,18 @@ from urllib.request import urlretrieve
 import joblib
 import numpy as np
 import pandas as pd
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.inspection import permutation_importance
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import average_precision_score, classification_report, f1_score, roc_auc_score
+from sklearn.metrics import (
+    average_precision_score,
+    brier_score_loss,
+    classification_report,
+    f1_score,
+    roc_auc_score,
+)
 from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
@@ -68,6 +75,29 @@ def select_model(x_train: pd.DataFrame, y_train: pd.Series) -> tuple[str, Pipeli
     return winner, fitted, scores
 
 
+def calibrate_pipeline(
+    x_train: pd.DataFrame,
+    y_train: pd.Series,
+    base_pipeline: Pipeline,
+    method: str = "sigmoid",
+) -> CalibratedClassifierCV:
+    """Apply cross-validated probability calibration on top of the selected pipeline."""
+    min_class_count = int(y_train.value_counts().min())
+    folds = max(2, min(5, min_class_count))
+    calibrated = CalibratedClassifierCV(
+        estimator=Pipeline(
+            [
+                ("preprocess", make_preprocessor(x_train)),
+                ("model", base_pipeline.named_steps["model"]),
+            ]
+        ),
+        method=method,
+        cv=folds,
+    )
+    calibrated.fit(x_train, y_train)
+    return calibrated
+
+
 def fairness_summary(y_true: pd.Series, predictions: np.ndarray, age: pd.Series) -> dict[str, dict[str, float]]:
     groups = pd.Series(np.where(age < 30, "under_30", "30_and_over"), index=y_true.index)
     output: dict[str, dict[str, float]] = {}
@@ -90,15 +120,21 @@ def main(data_path: str, output_dir: str) -> None:
     x_train, x_test, y_train, y_test = train_test_split(
         features, target, test_size=0.2, stratify=target, random_state=42
     )
-    name, model, cv_scores = select_model(x_train, y_train)
+    name, raw_model, cv_scores = select_model(x_train, y_train)
+    raw_probabilities = raw_model.predict_proba(x_test)[:, 1]
+    model = calibrate_pipeline(x_train, y_train, raw_model, method="sigmoid")
     probabilities = model.predict_proba(x_test)[:, 1]
     predictions = (probabilities >= 0.5).astype(int)
     metrics = {
         "selected_model": name,
+        "calibration_method": "sigmoid",
         "cv_roc_auc": {key: round(value, 4) for key, value in cv_scores.items()},
         "test_roc_auc": round(float(roc_auc_score(y_test, probabilities)), 4),
         "test_average_precision": round(float(average_precision_score(y_test, probabilities)), 4),
         "test_f1": round(float(f1_score(y_test, predictions)), 4),
+        "test_brier_score": round(float(brier_score_loss(y_test, probabilities)), 4),
+        "uncalibrated_test_brier_score": round(float(brier_score_loss(y_test, raw_probabilities)), 4),
+        "mean_predicted_probability": round(float(probabilities.mean()), 4),
         "classification_report": classification_report(y_test, predictions, output_dict=True),
         "fairness_by_age_group": fairness_summary(y_test, predictions, x_test["age_years"]),
     }
@@ -109,7 +145,24 @@ def main(data_path: str, output_dir: str) -> None:
     joblib.dump(model, destination / "credit_risk_pipeline.joblib")
     importance_frame.to_csv(destination / "permutation_importance.csv", index=False)
     (destination / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
-    print(json.dumps({key: metrics[key] for key in ("selected_model", "cv_roc_auc", "test_roc_auc", "test_f1")}, indent=2))
+    print(
+        json.dumps(
+            {
+                key: metrics[key]
+                for key in (
+                    "selected_model",
+                    "calibration_method",
+                    "cv_roc_auc",
+                    "test_roc_auc",
+                    "test_average_precision",
+                    "test_f1",
+                    "test_brier_score",
+                    "uncalibrated_test_brier_score",
+                )
+            },
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":

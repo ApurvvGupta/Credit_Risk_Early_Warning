@@ -13,4 +13,6 @@ data/*.data
 !data/.gitkeep
 client-csharp/bin/
 client-csharp/obj/
+client-csharp.Tests/bin/
+client-csharp.Tests/obj/
 scored_output.csv

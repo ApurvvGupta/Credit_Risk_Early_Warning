@@ -1,0 +1,12 @@
+.venv/
+.git/
+__pycache__/
+.pytest_cache/
+artifacts/
+data/*.csv
+data/*.data
+*.db*
+*.sqlite*
+client-csharp/
+client-csharp.Tests/
+scored_output.csv

@@ -327,9 +327,11 @@ def test_database_constraints_and_idempotent_seed(temp_db: Path) -> None:
 
     with db_session(temp_db) as conn:
         fk_enabled = conn.execute("PRAGMA foreign_keys").fetchone()[0]
+        journal_mode = conn.execute("PRAGMA journal_mode").fetchone()[0]
         cp_count = conn.execute("SELECT COUNT(*) FROM counterparties").fetchone()[0]
         cl_count = conn.execute("SELECT COUNT(*) FROM credit_limits").fetchone()[0]
         assert fk_enabled == 1
+        assert journal_mode.lower() == "wal"
         assert cp_count == 10
         assert cl_count == 10
 

@@ -4,13 +4,13 @@ An end-to-end credit-risk scoring, portfolio monitoring, and early-warning platf
 
 ## What It Demonstrates
 
-- **Credit-default modeling:** Reproducible ingestion of the UCI German Credit dataset (`src/train.py`), comparing Logistic Regression and Random Forest via 5-fold stratified cross-validation (`roc_auc`).
+- **Credit-default modeling & calibration:** Reproducible ingestion of the UCI German Credit dataset (`src/train.py`), comparing Logistic Regression and Random Forest via 5-fold stratified cross-validation (`roc_auc`), followed by Platt sigmoid calibration (`CalibratedClassifierCV`) with Brier score tracking.
 - **Explainability & fairness diagnostics:** Global permutation importance (`artifacts/permutation_importance.csv`) and age-group fairness reporting (`under_30` vs `30_and_over`).
-- **Normalized SQLite persistence:** Counterparties, time-indexed credit scores, and credit limits/exposures with foreign-key enforcement (`db/schema.sql`, `db/seed.sql`, `src/db.py`).
+- **Normalized SQLite persistence:** Counterparties, time-indexed credit scores, and credit limits/exposures with foreign-key enforcement and WAL concurrency (`db/schema.sql`, `db/seed.sql`, `src/db.py`).
 - **SQL window-function analytics & alerts:** `ROW_NUMBER()` for latest counterparty scores, `RANK()` for portfolio risk ranking, portfolio risk-band aggregation, and automated high-risk / limit-breach alerting (`db/queries.sql`).
 - **FastAPI REST service:** Typed Pydantic request validation, score persistence, exposure updates, reporting endpoints, and health checks (`src/api.py`).
-- **Cross-platform .NET 8 integration:** Async C# console client using `HttpClient` and immutable `record` DTOs for CSV batch scoring, CSV export, and alert reporting (`client-csharp/`).
-- **Drift monitoring & automated tests:** Numeric PSI drift CLI (`src/monitoring.py`) and a fast, isolated pytest suite (`tests/`).
+- **Cross-platform .NET 8 integration:** Async C# console client using `HttpClient`, immutable `record` DTOs, and per-row resilient batch scoring (`client-csharp/`), backed by xUnit tests (`client-csharp.Tests/`).
+- **Drift monitoring, CI & containers:** Numeric PSI drift CLI (`src/monitoring.py`), automated `pytest` + xUnit suites (`tests/`, `client-csharp.Tests/`), GitHub Actions CI (`.github/workflows/ci.yml`), and `Dockerfile`.
 
 ## Architecture
 
@@ -120,20 +120,21 @@ curl -s http://127.0.0.1:8000/alerts
 
 ## Model Results (`artifacts/metrics.json`)
 
-Evaluated on the UCI German Credit dataset (80/20 stratified split; held-out test set $n = 200$: 140 good credit / 60 default):
+Evaluated on the UCI German Credit dataset (80/20 stratified split; held-out test set $n = 200$: 140 good credit / 60 default, 30.0% default prevalence):
 
-- **Selected Model:** `random_forest`
+- **Selected Model:** `random_forest` with 5-fold cross-validated `sigmoid` (Platt) calibration
 - **5-Fold Stratified CV ROC-AUC:**
   - `random_forest`: **0.7972**
   - `logistic_regression`: **0.7687**
-- **Held-Out Test Metrics (`random_forest`):**
-  - **ROC-AUC:** `0.789`
-  - **Average Precision:** `0.6283`
-  - **F1 Score (default class, threshold 0.5):** `0.5957` (precision `0.5185`, recall `0.7000`, overall accuracy `0.7150`)
-- **Age-Group Fairness Diagnostic (Test Set):**
-  - `30_and_over`: default rate `0.2149`, TPR `0.6923`, FPR `0.2316`
-  - `under_30`: default rate `0.4304`, TPR `0.7059`, FPR `0.3778`
-- **Top Permutation Importance Drivers (`artifacts/permutation_importance.csv`):** `checking_status` (`0.1351`), `duration_months` (`0.0137`), `purpose` (`0.0118`), `credit_amount` (`0.0117`), `credit_history` (`0.0113`).
+- **Held-Out Test Metrics (Calibrated `random_forest`):**
+  - **ROC-AUC:** `0.7954`
+  - **Average Precision:** `0.6443`
+  - **Brier Score:** `0.1612` (improved from `0.1859` uncalibrated; mean predicted probability `0.3099` vs `0.3000` test base rate)
+  - **F1 Score (default class, threshold 0.5):** `0.5143` (precision `0.6000`, recall `0.4500`, overall accuracy `0.7450`)
+- **Age-Group Fairness Diagnostic (Test Set, threshold 0.5):**
+  - `30_and_over`: default rate `0.2149`, TPR `0.4231`, FPR `0.1263`
+  - `under_30`: default rate `0.4304`, TPR `0.4706`, FPR `0.1333`
+- **Top Permutation Importance Drivers (`artifacts/permutation_importance.csv`):** `checking_status` (`0.1360`), `duration_months` (`0.0148`), `credit_amount` (`0.0133`), `purpose` (`0.0127`), `credit_history` (`0.0096`).
 
 ## How to Run
 
@@ -154,7 +155,7 @@ python -m src.train
 python -m src.db --seed
 ```
 
-Uses `DB_PATH` if set, otherwise `data/credit_risk.db`, loading 10 sample counterparties and credit limits from `db/seed.sql`.
+Uses `DB_PATH` if set, otherwise `data/credit_risk.db`, enabling `PRAGMA foreign_keys = ON` and `PRAGMA journal_mode = WAL`, and loading 10 sample counterparties and credit limits from `db/seed.sql`.
 
 ### 3. Start the FastAPI Server
 
@@ -162,13 +163,21 @@ Uses `DB_PATH` if set, otherwise `data/credit_risk.db`, loading 10 sample counte
 uvicorn src.api:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-### 4. Run Tests (No Retraining Required)
+Or run via Docker (mounting local `artifacts/` and `data/`):
+
+```bash
+docker build -t credit-risk-api .
+docker run --rm -p 8000:8000 -v "$(pwd)/artifacts:/app/artifacts" -v "$(pwd)/data:/app/data" credit-risk-api
+```
+
+### 4. Run Tests (Python + C#, No Retraining Required)
 
 ```bash
 pytest -q
+dotnet test client-csharp.Tests/CreditRiskClient.Tests.csproj -c Release
 ```
 
-Tests run against temporary per-test SQLite databases (`tmp_path` + `DB_PATH`) and a lightweight predictor stub, keeping the test suite hermetic and runnable without `artifacts/`.
+Python tests run against temporary per-test SQLite databases (`tmp_path` + `DB_PATH`) and a lightweight predictor stub (alongside synthetic training and PSI drift tests), requiring no pre-trained `artifacts/`. C# xUnit tests verify CSV parsing, escaping, HTTP error propagation, and per-row batch resilience.
 
 ### 5. Run the C# .NET 8 Batch Client
 
@@ -179,7 +188,7 @@ cd client-csharp
 dotnet run -- --base-url http://127.0.0.1:8000
 ```
 
-Reads `applications.csv`, calls `POST /score` per row, prints the scored table, writes `scored_output.csv`, and prints active breaches from `GET /alerts`. Optional flags: `--input <csv>`, `--output <csv>`, `--base-url <url>` (or `CREDIT_RISK_API_URL`).
+Reads `applications.csv`, calls `POST /score` per row with per-row error resilience (continuing remaining rows if any individual application fails), prints the scored table, writes `scored_output.csv`, and prints active breaches from `GET /alerts`. Optional flags: `--input <csv>`, `--output <csv>`, `--base-url <url>` (or `CREDIT_RISK_API_URL`).
 
 ### 6. Monitor Feature Drift (PSI)
 

@@ -36,27 +36,24 @@ public static class Program
                 Timeout = TimeSpan.FromSeconds(30)
             };
             var apiClient = new CreditRiskApiClient(httpClient);
+            var batchService = new BatchScoringService(apiClient);
 
-            await apiClient.EnsureHealthyAsync();
+            BatchScoringResult result = await batchService.RunAsync(applications, outputPath);
 
-            var scoredResults = new List<ScoreResponse>(applications.Count);
-            foreach (CreditApplicationRequest application in applications)
+            PrintScoresTable(result.Scored);
+            if (result.Failures.Count > 0)
             {
-                ScoreResponse scored = await apiClient.ScoreApplicationAsync(application);
-                scoredResults.Add(scored);
+                Console.Error.WriteLine();
+                PrintFailures(result.Failures);
             }
 
-            PrintScoresTable(scoredResults);
-
-            CsvApplicationParser.WriteScoredOutput(outputPath, scoredResults);
             Console.WriteLine();
-            Console.WriteLine($"Saved {scoredResults.Count} scored results to {Path.GetFullPath(outputPath)}");
+            Console.WriteLine($"Saved {result.Scored.Count} scored results to {Path.GetFullPath(outputPath)}");
 
-            AlertsResponse alerts = await apiClient.GetAlertsAsync();
             Console.WriteLine();
-            PrintAlertsTable(alerts);
+            PrintAlertsTable(result.Alerts);
 
-            return 0;
+            return result.Failures.Count == 0 ? 0 : 1;
         }
         catch (Exception ex) when (ex is FileNotFoundException
                                       or FormatException
@@ -208,6 +205,17 @@ public static class Program
 
     private static string Truncate(string value, int maxLength)
         => value.Length <= maxLength ? value : value[..(maxLength - 3)] + "...";
+
+    private static void PrintFailures(IReadOnlyList<RowScoringFailure> failures)
+    {
+        Console.Error.WriteLine($"=== Failed Applications ({failures.Count}) ===");
+        foreach (RowScoringFailure failure in failures)
+        {
+            Console.Error.WriteLine(
+                $"Row {failure.RowNumber} ({failure.CounterpartyLabel}): {failure.ErrorMessage}"
+            );
+        }
+    }
 
     private static void PrintUsage()
     {

@@ -44,13 +44,17 @@ def get_db_path(db_path: str | Path | None = None) -> Path:
 
 
 def get_connection(db_path: str | Path | None = None) -> sqlite3.Connection:
-    """Open a SQLite connection with Row mapping and foreign-key enforcement enabled."""
+    """Open a SQLite connection with Row mapping, foreign keys, and WAL concurrency."""
     resolved = get_db_path(db_path)
-    if str(resolved) != ":memory:":
+    is_memory = str(resolved) == ":memory:"
+    if not is_memory:
         resolved.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(resolved)
+    conn = sqlite3.connect(resolved, timeout=5.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
+    conn.execute("PRAGMA busy_timeout = 5000;")
+    if not is_memory:
+        conn.execute("PRAGMA journal_mode = WAL;")
     return conn
 
 
