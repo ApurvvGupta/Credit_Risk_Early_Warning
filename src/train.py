@@ -25,6 +25,7 @@ from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
+from src.evaluation import gini, ks_statistic
 from src.explain import compute_baseline_from_frame
 
 DATA_URL = "https://archive.ics.uci.edu/ml/machine-learning-databases/statlog/german/german.data"
@@ -127,15 +128,23 @@ def main(data_path: str, output_dir: str) -> None:
     model = calibrate_pipeline(x_train, y_train, raw_model, method="sigmoid")
     probabilities = model.predict_proba(x_test)[:, 1]
     predictions = (probabilities >= 0.5).astype(int)
+    test_ks, test_ks_threshold = ks_statistic(y_test, probabilities)
+    raw_ks, raw_ks_threshold = ks_statistic(y_test, raw_probabilities)
     metrics = {
         "selected_model": name,
         "calibration_method": "sigmoid",
         "cv_roc_auc": {key: round(value, 4) for key, value in cv_scores.items()},
         "test_roc_auc": round(float(roc_auc_score(y_test, probabilities)), 4),
+        "test_gini": round(gini(y_test, probabilities), 4),
+        "test_ks_statistic": round(test_ks, 4),
+        "ks_threshold": round(test_ks_threshold, 4),
         "test_average_precision": round(float(average_precision_score(y_test, probabilities)), 4),
         "test_f1": round(float(f1_score(y_test, predictions)), 4),
         "test_brier_score": round(float(brier_score_loss(y_test, probabilities)), 4),
         "uncalibrated_test_brier_score": round(float(brier_score_loss(y_test, raw_probabilities)), 4),
+        "uncalibrated_test_gini": round(gini(y_test, raw_probabilities), 4),
+        "uncalibrated_test_ks_statistic": round(raw_ks, 4),
+        "uncalibrated_ks_threshold": round(raw_ks_threshold, 4),
         "mean_predicted_probability": round(float(probabilities.mean()), 4),
         "classification_report": classification_report(y_test, predictions, output_dict=True),
         "fairness_by_age_group": fairness_summary(y_test, predictions, x_test["age_years"]),
@@ -158,10 +167,16 @@ def main(data_path: str, output_dir: str) -> None:
                     "calibration_method",
                     "cv_roc_auc",
                     "test_roc_auc",
+                    "test_gini",
+                    "test_ks_statistic",
+                    "ks_threshold",
                     "test_average_precision",
                     "test_f1",
                     "test_brier_score",
                     "uncalibrated_test_brier_score",
+                    "uncalibrated_test_gini",
+                    "uncalibrated_test_ks_statistic",
+                    "uncalibrated_ks_threshold",
                 )
             },
             indent=2,

@@ -7,6 +7,7 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
+import pytest
 
 from src.train import COLUMNS, NUMERIC, fairness_summary, main as train_main, make_preprocessor
 
@@ -129,6 +130,12 @@ def test_training_pipeline_writes_calibrated_artifacts(tmp_path: Path) -> None:
     assert 0.0 <= metrics["test_brier_score"] <= 1.0
     assert 0.0 <= metrics["uncalibrated_test_brier_score"] <= 1.0
     assert 0.0 <= metrics["test_roc_auc"] <= 1.0
+    assert metrics["test_gini"] == pytest.approx(2.0 * metrics["test_roc_auc"] - 1.0, abs=1e-3)
+    assert 0.0 <= metrics["test_ks_statistic"] <= 1.0
+    assert 0.0 <= metrics["ks_threshold"] <= 1.0
+    assert -1.0 <= metrics["uncalibrated_test_gini"] <= 1.0
+    assert 0.0 <= metrics["uncalibrated_test_ks_statistic"] <= 1.0
+    assert 0.0 <= metrics["uncalibrated_ks_threshold"] <= 1.0
 
     loaded = joblib.load(model_file)
     sample = pd.read_csv(data_file, sep=r"\s+", header=None, names=COLUMNS).drop(columns="target").head(2)
