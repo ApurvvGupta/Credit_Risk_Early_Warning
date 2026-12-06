@@ -1949,6 +1949,23 @@
       const globals = state.modelInfo.top_global_features || [];
       const maxImp = Math.max(...globals.map(g => Math.abs(g.importance_mean)), 0.01);
       const fairness = m.fairness_by_age_group || {};
+      const benchmark = m.model_benchmark || {};
+      const benchmarkRows = Object.entries(benchmark)
+        .sort((a, b) => Number(b[1].cv_roc_auc) - Number(a[1].cv_roc_auc))
+        .map(([name, stats]) => {
+          const isWinner = name === m.selected_model;
+          const badge = isWinner ? `<span class="tag low">Selected</span>` : `<span class="tag">Candidate</span>`;
+          return `
+            <tr>
+              <td><strong>${escapeHtml(name)}</strong></td>
+              <td>${badge}</td>
+              <td class="align-right tabular">${Number(stats.cv_roc_auc).toFixed(4)}</td>
+              <td class="align-right tabular">${Number(stats.test_roc_auc).toFixed(4)}</td>
+              <td class="align-right tabular">${Number(stats.test_average_precision).toFixed(4)}</td>
+              <td class="align-right tabular">${Number(stats.uncalibrated_test_brier_score).toFixed(4)} &rarr; ${Number(stats.calibrated_test_brier_score).toFixed(4)}</td>
+            </tr>
+          `;
+        }).join("");
 
       const fairnessRows = Object.entries(fairness).map(([group, stats]) => `
         <tr>
@@ -1982,6 +1999,32 @@
             <div class="kpi-context">Uncalibrated: ${m.uncalibrated_test_brier_score !== undefined ? Number(m.uncalibrated_test_brier_score).toFixed(4) : "-"}</div>
           </div>
         </div>
+
+        ${benchmarkRows ? `
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="section-title">Multi-Model Benchmark &amp; Calibration Comparison</h2>
+                <p class="section-desc">5-fold stratified CV model selection and held-out Brier score reduction via sigmoid calibration</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Candidate Model</th>
+                    <th>Status</th>
+                    <th class="align-right">CV ROC-AUC</th>
+                    <th class="align-right">Test ROC-AUC</th>
+                    <th class="align-right">Avg Precision</th>
+                    <th class="align-right">Brier (Raw &rarr; Calibrated)</th>
+                  </tr>
+                </thead>
+                <tbody>${benchmarkRows}</tbody>
+              </table>
+            </div>
+          </div>
+        ` : ""}
 
         <div class="two-col">
           <div class="card">

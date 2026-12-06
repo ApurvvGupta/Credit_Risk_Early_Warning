@@ -367,6 +367,23 @@ def test_dashboard_counterparties_and_model_info_endpoints(
     assert missing_info.status_code == 200
     assert missing_info.json()["available"] is False
 
+    # Verify /model-info exposes benchmark and top global features when metrics exist.
+    import json
+
+    (tmp_path / "metrics.json").write_text(
+        json.dumps({"selected_model": "random_forest", "model_benchmark": {"xgboost": {"cv_roc_auc": 0.79}}}),
+        encoding="utf-8",
+    )
+    (tmp_path / "permutation_importance.csv").write_text(
+        "feature,importance_mean\nchecking_status,0.13\n", encoding="utf-8"
+    )
+    present_info = client.get("/model-info")
+    assert present_info.status_code == 200
+    body = present_info.json()
+    assert body["available"] is True
+    assert body["metrics"]["model_benchmark"]["xgboost"]["cv_roc_auc"] == 0.79
+    assert body["top_global_features"] == [{"feature": "checking_status", "importance_mean": 0.13}]
+
 
 def test_score_returns_per_applicant_explanations_for_sklearn_model(
     client: TestClient,

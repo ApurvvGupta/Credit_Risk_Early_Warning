@@ -9,7 +9,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.train import COLUMNS, NUMERIC, fairness_summary, main as train_main, make_preprocessor
+from src.train import (
+    COLUMNS,
+    NUMERIC,
+    build_candidates,
+    fairness_summary,
+    main as train_main,
+    make_preprocessor,
+)
 
 
 def _synthetic_german_credit(path: Path, n_rows: int = 80) -> None:
@@ -125,7 +132,25 @@ def test_training_pipeline_writes_calibrated_artifacts(tmp_path: Path) -> None:
     assert len(baseline) == 20
 
     metrics = json.loads(metrics_file.read_text(encoding="utf-8"))
-    assert metrics["selected_model"] in {"logistic_regression", "random_forest"}
+    expected_models = {"logistic_regression", "random_forest", "xgboost", "lightgbm"}
+    assert set(build_candidates(pd.Series([0, 1] * 10))) == expected_models
+    assert metrics["selected_model"] in expected_models
+    assert set(metrics["cv_roc_auc"]) == expected_models
+    assert set(metrics["model_benchmark"]) == expected_models
+    for model_stats in metrics["model_benchmark"].values():
+        assert {
+            "cv_roc_auc",
+            "test_roc_auc",
+            "test_average_precision",
+            "uncalibrated_test_brier_score",
+            "calibrated_test_brier_score",
+            "brier_reduction",
+        } <= set(model_stats)
+    cal_rel = metrics["calibration_reliability"]
+    assert cal_rel["calibrated_brier"] == metrics["test_brier_score"]
+    assert cal_rel["uncalibrated_brier"] == metrics["uncalibrated_test_brier_score"]
+    assert len(cal_rel["calibrated_curve"]) > 0
+    assert len(cal_rel["uncalibrated_curve"]) > 0
     assert metrics["calibration_method"] == "sigmoid"
     assert 0.0 <= metrics["test_brier_score"] <= 1.0
     assert 0.0 <= metrics["uncalibrated_test_brier_score"] <= 1.0

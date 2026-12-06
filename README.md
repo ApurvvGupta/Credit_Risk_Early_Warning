@@ -4,7 +4,7 @@ An end-to-end credit-risk scoring, portfolio monitoring, and early-warning platf
 
 ## What It Demonstrates
 
-- **Credit-default modeling & calibration:** Reproducible ingestion of the UCI German Credit dataset (`src/train.py`), comparing Logistic Regression and Random Forest via 5-fold stratified cross-validation (`roc_auc`), followed by Platt sigmoid calibration (`CalibratedClassifierCV`) with Brier score tracking.
+- **Credit-default modeling & calibration:** Reproducible ingestion of the UCI German Credit dataset (`src/train.py`), benchmarking Logistic Regression, Random Forest, XGBoost, and LightGBM via 5-fold stratified cross-validation (`roc_auc`), followed by Platt sigmoid calibration (`CalibratedClassifierCV`) with Brier score and quantile reliability comparison.
 - **Explainability & fairness diagnostics:** Global permutation importance (`artifacts/permutation_importance.csv`), per-applicant local feature attribution (`src/explain.py`), and age-group fairness reporting (`under_30` vs `30_and_over`).
 - **Normalized SQLite persistence:** Counterparties, time-indexed credit scores, and credit limits/exposures with foreign-key enforcement and WAL concurrency (`db/schema.sql`, `db/seed.sql`, `src/db.py`).
 - **SQL window-function analytics & alerts:** `ROW_NUMBER()` for latest counterparty scores, `RANK()` for portfolio risk ranking, portfolio risk-band aggregation, and automated high-risk / limit-breach alerting (`db/queries.sql`).
@@ -129,12 +129,18 @@ curl -s http://127.0.0.1:8000/alerts
 
 Evaluated on the UCI German Credit dataset (80/20 stratified split; held-out test set $n = 200$: 140 good credit / 60 default, 30.0% default prevalence):
 
-- **Selected Model:** `random_forest` with 5-fold cross-validated `sigmoid` (Platt) calibration
-- **5-Fold Stratified CV ROC-AUC:**
-  - `random_forest`: **0.7972**
-  - `logistic_regression`: **0.7687**
+- **Selected Model:** `random_forest` (highest 5-fold CV ROC-AUC) with 5-fold cross-validated `sigmoid` (Platt) calibration
+- **4-Model Benchmark (5-Fold Stratified CV & Calibrated Held-Out Test):**
+
+| Candidate Model | CV ROC-AUC | Test ROC-AUC | Avg Precision | Raw Brier | Calibrated Brier |
+| --- | :---: | :---: | :---: | :---: | :---: |
+| `random_forest` *(selected)* | **0.7972** | 0.7954 | 0.6443 | 0.1859 | 0.1612 |
+| `xgboost` | 0.7906 | 0.8005 | 0.6631 | 0.1680 | 0.1581 |
+| `lightgbm` | 0.7852 | 0.7860 | 0.6365 | 0.1861 | 0.1622 |
+| `logistic_regression` | 0.7687 | 0.8061 | 0.6329 | 0.1824 | 0.1562 |
+
 - **Held-Out Test Metrics (Calibrated `random_forest`):**
-  - **ROC-AUC:** `0.7954`
+  - **ROC-AUC:** `0.7954` | **Gini:** `0.5907` | **KS Statistic:** `0.4881` (at threshold `0.364`)
   - **Average Precision:** `0.6443`
   - **Brier Score:** `0.1612` (improved from `0.1859` uncalibrated; mean predicted probability `0.3099` vs `0.3000` test base rate)
   - **F1 Score (default class, threshold 0.5):** `0.5143` (precision `0.6000`, recall `0.4500`, overall accuracy `0.7450`)
