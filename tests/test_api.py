@@ -374,6 +374,11 @@ def test_dashboard_counterparties_and_model_info_endpoints(
         json.dumps({"selected_model": "random_forest", "model_benchmark": {"xgboost": {"cv_roc_auc": 0.79}}}),
         encoding="utf-8",
     )
+    (tmp_path / "gmsc").mkdir()
+    (tmp_path / "gmsc" / "metrics.json").write_text(
+        json.dumps({"selected_model": "lightgbm", "dataset_info": {"n_rows": 150000}}),
+        encoding="utf-8",
+    )
     (tmp_path / "permutation_importance.csv").write_text(
         "feature,importance_mean\nchecking_status,0.13\n", encoding="utf-8"
     )
@@ -382,6 +387,8 @@ def test_dashboard_counterparties_and_model_info_endpoints(
     body = present_info.json()
     assert body["available"] is True
     assert body["metrics"]["model_benchmark"]["xgboost"]["cv_roc_auc"] == 0.79
+    assert body["benchmarks"]["german"]["selected_model"] == "random_forest"
+    assert body["benchmarks"]["gmsc"]["selected_model"] == "lightgbm"
     assert body["top_global_features"] == [{"feature": "checking_status", "importance_mean": 0.13}]
 
 

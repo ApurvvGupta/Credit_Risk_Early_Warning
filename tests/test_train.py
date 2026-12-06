@@ -167,3 +167,50 @@ def test_training_pipeline_writes_calibrated_artifacts(tmp_path: Path) -> None:
     probs = loaded.predict_proba(sample)[:, 1]
     assert probs.shape == (2,)
     assert np.all((probs >= 0.0) & (probs <= 1.0))
+
+
+def test_gmsc_pipeline_handles_nans_and_writes_dataset_metadata(tmp_path):
+    from src.datasets import GMSC_NUMERIC, GMSC_TARGET
+
+    rng = np.random.default_rng(7)
+    n_rows = 50
+    rows = []
+    for i in range(n_rows):
+        high_risk = i % 3 == 0
+        rows.append(
+            {
+                "Unnamed: 0": i + 1,
+                GMSC_TARGET: 1 if high_risk else 0,
+                "RevolvingUtilizationOfUnsecuredLines": round(float(0.85 if high_risk else 0.18 + rng.uniform(0, 0.2)), 4),
+                "age": 25 if i % 4 == 0 else 42 + (i % 20),
+                "NumberOfTime30-59DaysPastDueNotWorse": 2 if high_risk else 0,
+                "DebtRatio": round(float(0.65 if high_risk else 0.22 + rng.uniform(0, 0.15)), 4),
+                "MonthlyIncome": np.nan if i % 5 == 0 else float(3200 + (i % 7) * 650),
+                "NumberOfOpenCreditLinesAndLoans": 3 + (i % 8),
+                "NumberOfTimes90DaysLate": 1 if i % 6 == 0 else 0,
+                "NumberRealEstateLoansOrLines": i % 3,
+                "NumberOfTime60-89DaysPastDueNotWorse": 1 if i % 9 == 0 else 0,
+                "NumberOfDependents": np.nan if i % 7 == 0 else float(i % 4),
+            }
+        )
+    csv_path = tmp_path / "gmsc_synth.csv"
+    pd.DataFrame(rows).to_csv(csv_path, index=False)
+
+    out_dir = tmp_path / "gmsc_artifacts"
+    train_main(data_path=str(csv_path), output_dir=str(out_dir), dataset="gmsc")
+
+    metrics = json.loads((out_dir / "metrics.json").read_text(encoding="utf-8"))
+    baseline = json.loads((out_dir / "feature_baseline.json").read_text(encoding="utf-8"))
+    assert len(baseline) == len(GMSC_NUMERIC)
+    assert metrics["dataset_info"]["dataset"] == "gmsc"
+    assert metrics["dataset_info"]["n_rows"] == n_rows
+    assert metrics["dataset_info"]["n_features"] == len(GMSC_NUMERIC)
+    assert metrics["dataset_info"]["missing_cells"] > 0
+    for stats in metrics["model_benchmark"].values():
+        assert stats["training_time_seconds"] >= 0.0
+
+    loaded = joblib.load(out_dir / "credit_risk_pipeline.joblib")
+    sample = pd.read_csv(csv_path).drop(columns=["Unnamed: 0", GMSC_TARGET]).head(3)
+    probs = loaded.predict_proba(sample)[:, 1]
+    assert probs.shape == (3,)
+    assert np.all((probs >= 0.0) & (probs <= 1.0))

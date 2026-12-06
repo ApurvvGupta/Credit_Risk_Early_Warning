@@ -4,7 +4,7 @@ An end-to-end credit-risk scoring, portfolio monitoring, and early-warning platf
 
 ## What It Demonstrates
 
-- **Credit-default modeling & calibration:** Reproducible ingestion of the UCI German Credit dataset (`src/train.py`), benchmarking Logistic Regression, Random Forest, XGBoost, and LightGBM via 5-fold stratified cross-validation (`roc_auc`), followed by Platt sigmoid calibration (`CalibratedClassifierCV`) with Brier score and quantile reliability comparison.
+- **Credit-default modeling & calibration:** Reproducible ingestion across both **UCI German Credit** (`1,000` rows) and **Give Me Some Credit** (`150,000` rows via chunked streaming + `float32`/`int32`/`int8` downcasting in `src/datasets.py`), benchmarking Logistic Regression, Random Forest, XGBoost, and LightGBM via stratified cross-validation (`roc_auc`), followed by Platt sigmoid calibration (`CalibratedClassifierCV`) with Brier score, Gini, KS, and quantile reliability comparison (`src/train.py`).
 - **Explainability & fairness diagnostics:** Global permutation importance (`artifacts/permutation_importance.csv`), per-applicant local feature attribution (`src/explain.py`), and age-group fairness reporting (`under_30` vs `30_and_over`).
 - **Normalized SQLite persistence:** Counterparties, time-indexed credit scores, and credit limits/exposures with foreign-key enforcement and WAL concurrency (`db/schema.sql`, `db/seed.sql`, `src/db.py`).
 - **SQL window-function analytics & alerts:** `ROW_NUMBER()` for latest counterparty scores, `RANK()` for portfolio risk ranking, portfolio risk-band aggregation, and automated high-risk / limit-breach alerting (`db/queries.sql`).
@@ -54,7 +54,7 @@ curl -s http://127.0.0.1:8000/health
 ```
 
 ### `GET /model-info` & `GET /counterparties`
-- `GET /model-info`: Returns saved model metrics (`artifacts/metrics.json`) and top global permutation-importance features.
+- `GET /model-info`: Returns saved UCI German Credit model metrics (`artifacts/metrics.json`), top global permutation-importance features, and multi-dataset benchmarks (`benchmarks.german` and optional `benchmarks.gmsc` from `artifacts/gmsc/metrics.json`).
 - `GET /counterparties`: Returns all counterparties with credit limits, exposure utilization, and latest score.
 
 ### `POST /score`
@@ -149,6 +149,22 @@ Evaluated on the UCI German Credit dataset (80/20 stratified split; held-out tes
   - `under_30`: default rate `0.4304`, TPR `0.4706`, FPR `0.1333`
 - **Top Permutation Importance Drivers (`artifacts/permutation_importance.csv`):** `checking_status` (`0.1360`), `duration_months` (`0.0148`), `credit_amount` (`0.0133`), `purpose` (`0.0127`), `credit_history` (`0.0096`).
 
+### Large-Scale Benchmark: Give Me Some Credit (`artifacts/gmsc/metrics.json`)
+
+Evaluated on 150,000 consumer loans (`6.68%` default prevalence, `33,655` missing income/dependent cells handled via median + missingness indicator inside `ColumnTransformer`) ingested in `25,000`-row chunks (`0.0642s`, `5.87 MB` RAM; 80/20 stratified split: `120,000` train / `30,000` held-out test):
+
+- **Selected Model:** `lightgbm` (highest 3-fold CV ROC-AUC) with 3-fold `sigmoid` calibration
+- **4-Model Benchmark (150k Rows — Train & Held-Out Test):**
+
+| Candidate Model | CV ROC-AUC | Test ROC-AUC | Gini | KS | Raw Brier | Calibrated Brier | Train + Cal Time |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `lightgbm` *(selected)* | **0.8642** | **0.8698** | **0.7395** | **0.5817** | 0.1402 | **0.0486** | **2.594s** |
+| `xgboost` | 0.8640 | 0.8691 | 0.7383 | 0.5812 | 0.1402 | 0.0491 | 3.829s |
+| `random_forest` | 0.8633 | 0.8671 | 0.7342 | 0.5785 | 0.1312 | 0.0493 | 7.960s |
+| `logistic_regression` | 0.7887 | 0.8008 | 0.6016 | 0.4527 | 0.1796 | 0.0618 | 0.899s |
+
+- **Top Permutation Importance Drivers (`artifacts/gmsc/permutation_importance.csv`):** `RevolvingUtilizationOfUnsecuredLines` (`0.0599`), `NumberOfTime30-59DaysPastDueNotWorse` (`0.0379`), `NumberOfTimes90DaysLate` (`0.0312`), `NumberOfTime60-89DaysPastDueNotWorse` (`0.0168`), `age` (`0.0107`).
+
 ## How to Run
 
 ### 1. Environment & Model Training
@@ -157,10 +173,11 @@ Evaluated on the UCI German Credit dataset (80/20 stratified split; held-out tes
 python -m venv .venv
 .venv\Scripts\activate  # Windows (use `source .venv/bin/activate` on Linux/macOS)
 pip install -r requirements.txt
-python -m src.train
+python -m src.train                  # UCI German Credit (1k rows -> artifacts/)
+python -m src.train --dataset gmsc   # Give Me Some Credit (150k rows -> artifacts/gmsc/)
 ```
 
-`src.train` downloads the UCI German Credit dataset once if missing and saves `credit_risk_pipeline.joblib`, `metrics.json`, and `permutation_importance.csv` into `artifacts/`.
+`src.train` downloads the requested dataset once if missing, runs stratified cross-validation + probability calibration across all 4 candidate models, and saves `credit_risk_pipeline.joblib`, `metrics.json`, `feature_baseline.json`, and `permutation_importance.csv` into `artifacts/` (or `artifacts/gmsc/`).
 
 ### 2. Initialize & Seed SQLite Database
 
@@ -223,4 +240,4 @@ PSI is a screening signal, not a standalone deployment decision. Investigate dat
 
 ## Responsible-Use Disclaimer
 
-This is a portfolio demonstration built on a small public benchmark dataset. It is not a production credit-decision system and must not be used for real lending decisions without appropriate governance, validation, legal review, and human oversight.
+This is a portfolio demonstration built on public benchmark datasets (UCI German Credit and Give Me Some Credit). It is not a production credit-decision system and must not be used for real lending decisions without appropriate governance, validation, legal review, and human oversight.

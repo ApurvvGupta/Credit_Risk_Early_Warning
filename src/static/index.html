@@ -1946,6 +1946,28 @@
       }
 
       const m = state.modelInfo.metrics;
+      const benchmarks = state.modelInfo.benchmarks || {};
+      const gmsc = benchmarks.gmsc || null;
+      const gmscBenchmarkRows = gmsc && gmsc.model_benchmark
+        ? Object.entries(gmsc.model_benchmark)
+            .sort((a, b) => Number(b[1].cv_roc_auc) - Number(a[1].cv_roc_auc))
+            .map(([name, stats]) => {
+              const isWinner = name === gmsc.selected_model;
+              const badge = isWinner ? `<span class="tag low">Selected</span>` : `<span class="tag">Candidate</span>`;
+              return `
+                <tr>
+                  <td><strong>${escapeHtml(name)}</strong></td>
+                  <td>${badge}</td>
+                  <td class="align-right tabular">${Number(stats.cv_roc_auc).toFixed(4)}</td>
+                  <td class="align-right tabular">${Number(stats.test_roc_auc).toFixed(4)}</td>
+                  <td class="align-right tabular">${stats.test_gini !== undefined ? Number(stats.test_gini).toFixed(4) : "-"}</td>
+                  <td class="align-right tabular">${stats.test_ks_statistic !== undefined ? Number(stats.test_ks_statistic).toFixed(4) : "-"}</td>
+                  <td class="align-right tabular">${Number(stats.calibrated_test_brier_score).toFixed(4)}</td>
+                  <td class="align-right tabular">${stats.training_time_seconds !== undefined ? Number(stats.training_time_seconds).toFixed(2) + "s" : "-"}</td>
+                </tr>
+              `;
+            }).join("")
+        : "";
       const globals = state.modelInfo.top_global_features || [];
       const maxImp = Math.max(...globals.map(g => Math.abs(g.importance_mean)), 0.01);
       const fairness = m.fairness_by_age_group || {};
@@ -2021,6 +2043,36 @@
                   </tr>
                 </thead>
                 <tbody>${benchmarkRows}</tbody>
+              </table>
+            </div>
+          </div>
+        ` : ""}
+
+        ${gmscBenchmarkRows ? `
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="section-title">Large-Scale Dataset Benchmark (Give Me Some Credit · ${Number(gmsc.dataset_info?.n_rows || 150000).toLocaleString("en-US")} Rows)</h2>
+                <p class="section-desc">
+                  Chunked streaming ingestion (${escapeHtml(gmsc.dataset_info?.memory_mb ?? "-")} MB RAM, ${escapeHtml(gmsc.dataset_info?.load_seconds ?? "-")}s) &middot; Default rate ${fmtPct(gmsc.dataset_info?.default_rate)} &middot; Selected: <strong>${escapeHtml(gmsc.selected_model)}</strong>
+                </p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Candidate Model</th>
+                    <th>Status</th>
+                    <th class="align-right">CV ROC-AUC</th>
+                    <th class="align-right">Test ROC-AUC</th>
+                    <th class="align-right">Gini</th>
+                    <th class="align-right">KS</th>
+                    <th class="align-right">Calibrated Brier</th>
+                    <th class="align-right">Train Time</th>
+                  </tr>
+                </thead>
+                <tbody>${gmscBenchmarkRows}</tbody>
               </table>
             </div>
           </div>

@@ -126,11 +126,16 @@ def model_info() -> dict[str, Any]:
             {"feature": str(row["feature"]), "importance_mean": round(float(row["importance_mean"]), 4)}
             for _, row in frame.iterrows()
         ]
+    benchmarks: dict[str, Any] = {"german": metrics}
+    gmsc_metrics_path = artifacts_dir / "gmsc" / "metrics.json"
+    if gmsc_metrics_path.exists():
+        benchmarks["gmsc"] = json.loads(gmsc_metrics_path.read_text(encoding="utf-8"))
     return {
         "available": True,
         "model_ready": model is not None,
         "metrics": metrics,
         "top_global_features": top_features,
+        "benchmarks": benchmarks,
     }
 
 
