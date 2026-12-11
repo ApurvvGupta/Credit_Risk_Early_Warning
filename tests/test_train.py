@@ -152,8 +152,15 @@ def test_training_pipeline_writes_calibrated_artifacts(tmp_path: Path) -> None:
     assert len(cal_rel["calibrated_curve"]) > 0
     assert len(cal_rel["uncalibrated_curve"]) > 0
     assert metrics["calibration_method"] == "sigmoid"
+    assert (out_dir / "feature_reference_bins.json").exists()
     assert 0.0 <= metrics["test_brier_score"] <= 1.0
     assert 0.0 <= metrics["uncalibrated_test_brier_score"] <= 1.0
+    assert 0.0 <= metrics["test_ece"] <= 1.0
+    assert 0.0 <= metrics["uncalibrated_test_ece"] <= 1.0
+    assert 0.0 <= metrics["cost_optimal_threshold"] <= 1.0
+    assert {"roc_auc", "gini", "ks_statistic", "average_precision"} <= set(metrics["confidence_intervals_95"])
+    assert len(metrics["decile_lift"]) > 0
+    assert set(metrics["fairness_roc_auc_by_age"]) == {"30_and_over", "under_30"}
     assert 0.0 <= metrics["test_roc_auc"] <= 1.0
     assert metrics["test_gini"] == pytest.approx(2.0 * metrics["test_roc_auc"] - 1.0, abs=1e-3)
     assert 0.0 <= metrics["test_ks_statistic"] <= 1.0

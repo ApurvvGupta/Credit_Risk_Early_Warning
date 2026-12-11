@@ -38,8 +38,17 @@ from src.datasets import (
     load_dataset,
     load_german_data,
 )
-from src.evaluation import gini, ks_statistic
+from src.evaluation import (
+    bootstrap_metric_ci,
+    decile_lift_table,
+    expected_calibration_error,
+    gini,
+    group_roc_auc,
+    ks_statistic,
+    optimal_threshold_by_cost,
+)
 from src.explain import compute_baseline_from_frame
+from src.monitoring import compute_reference_bins
 
 DATA_URL = GERMAN_URL
 COLUMNS = GERMAN_COLUMNS
@@ -278,6 +287,12 @@ def main(
     raw_ks, raw_ks_threshold = ks_statistic(y_test, raw_probabilities)
     raw_brier = float(brier_score_loss(y_test, raw_probabilities))
     cal_brier = float(brier_score_loss(y_test, probabilities))
+    raw_ece = expected_calibration_error(y_test, raw_probabilities)
+    cal_ece = expected_calibration_error(y_test, probabilities)
+    cost_threshold, cost_metrics = optimal_threshold_by_cost(y_test, probabilities, cost_fn=5.0, cost_fp=1.0)
+    age_groups = np.where(x_test[spec.age_column] < 30, "under_30", "30_and_over")
+    ci_95 = bootstrap_metric_ci(y_test, probabilities, n_bootstrap=200, random_state=42)
+    deciles = decile_lift_table(y_test, probabilities, n_bins=10 if len(y_test) >= 20 else max(2, len(y_test) // 2))
     model_benchmark = benchmark_candidates(
         x_train,
         y_train,
@@ -299,20 +314,29 @@ def main(
         "test_f1": round(float(f1_score(y_test, predictions)), 4),
         "test_brier_score": round(cal_brier, 4),
         "uncalibrated_test_brier_score": round(raw_brier, 4),
+        "test_ece": round(cal_ece, 4),
+        "uncalibrated_test_ece": round(raw_ece, 4),
         "uncalibrated_test_gini": round(gini(y_test, raw_probabilities), 4),
         "uncalibrated_test_ks_statistic": round(raw_ks, 4),
         "uncalibrated_ks_threshold": round(raw_ks_threshold, 4),
+        "cost_optimal_threshold": round(cost_threshold, 4),
+        "cost_optimal_metrics": cost_metrics,
+        "confidence_intervals_95": ci_95,
+        "decile_lift": deciles,
         "mean_predicted_probability": round(float(probabilities.mean()), 4),
         "model_benchmark": model_benchmark,
         "calibration_reliability": {
             "uncalibrated_brier": round(raw_brier, 4),
             "calibrated_brier": round(cal_brier, 4),
             "brier_reduction": round(raw_brier - cal_brier, 4),
+            "uncalibrated_ece": round(raw_ece, 4),
+            "calibrated_ece": round(cal_ece, 4),
             "uncalibrated_curve": reliability_points(y_test, raw_probabilities),
             "calibrated_curve": reliability_points(y_test, probabilities),
         },
         "classification_report": classification_report(y_test, predictions, output_dict=True),
         "fairness_by_age_group": fairness_summary(y_test, predictions, x_test[spec.age_column]),
+        "fairness_roc_auc_by_age": group_roc_auc(y_test, probabilities, age_groups),
     }
     importance = permutation_importance(
         model,
@@ -332,6 +356,10 @@ def main(
     importance_frame.to_csv(destination / "permutation_importance.csv", index=False)
     baseline = compute_baseline_from_frame(x_train)
     (destination / "feature_baseline.json").write_text(json.dumps(baseline, indent=2), encoding="utf-8")
+    reference_bins = compute_reference_bins(x_train, numeric_columns=spec.numeric_columns)
+    (destination / "feature_reference_bins.json").write_text(
+        json.dumps(reference_bins, indent=2), encoding="utf-8"
+    )
     (destination / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
     print(
         json.dumps(

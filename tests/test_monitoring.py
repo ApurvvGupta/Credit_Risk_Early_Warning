@@ -5,7 +5,12 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.monitoring import main as monitoring_main, population_stability_index
+from src.monitoring import (
+    compute_reference_bins,
+    main as monitoring_main,
+    population_stability_index,
+    psi_from_reference_bins,
+)
 
 
 def test_psi_is_zero_for_identical_distributions():
@@ -42,3 +47,21 @@ def test_monitoring_cli_writes_psi_report(tmp_path: Path):
     assert "credit_amount" in report
     assert "checking_status" not in report
     assert report["credit_amount"] > 0.25
+
+
+def test_reference_bins_live_psi_handles_insufficient_stable_and_drifted():
+    ref_frame = pd.DataFrame({"credit_amount": list(range(100, 300)), "age_years": [20 + (i % 40) for i in range(200)]})
+    bins = compute_reference_bins(ref_frame, numeric_columns=["credit_amount", "age_years"])
+    assert "credit_amount" in bins and len(bins["credit_amount"]["edges"]) >= 3
+
+    too_small = psi_from_reference_bins(bins, ref_frame.head(3))
+    assert too_small["status"] == "insufficient_data"
+
+    stable = psi_from_reference_bins(bins, ref_frame)
+    assert stable["status"] == "stable"
+    assert stable["max_psi"] < 0.05
+
+    drifted_df = pd.DataFrame({"credit_amount": [900.0] * 25, "age_years": [85] * 25})
+    drifted = psi_from_reference_bins(bins, drifted_df)
+    assert drifted["status"] == "drift_detected"
+    assert drifted["max_psi"] >= 0.25
