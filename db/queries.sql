@@ -8,6 +8,8 @@ WITH ranked_scores AS (
         cs.id AS score_id,
         cs.default_probability,
         cs.risk_band,
+        cs.model_version,
+        cs.decision,
         cs.scored_at,
         ROW_NUMBER() OVER (
             PARTITION BY cs.counterparty_id
@@ -22,6 +24,8 @@ SELECT
     score_id,
     default_probability,
     risk_band,
+    model_version,
+    decision,
     scored_at
 FROM ranked_scores
 WHERE rn = 1
@@ -35,6 +39,8 @@ WITH latest_scores AS (
         cs.id AS score_id,
         cs.default_probability,
         cs.risk_band,
+        cs.model_version,
+        cs.decision,
         cs.scored_at,
         ROW_NUMBER() OVER (
             PARTITION BY cs.counterparty_id
@@ -50,6 +56,8 @@ SELECT
     score_id,
     default_probability,
     risk_band,
+    model_version,
+    decision,
     scored_at
 FROM latest_scores
 WHERE rn = 1
@@ -71,7 +79,7 @@ WITH latest_scores AS (
 SELECT
     risk_band,
     COUNT(*) AS count,
-    ROUND(AVG(default_probability), 4) AS average_probability
+    ROUND(CAST(AVG(default_probability) AS NUMERIC), 4) AS average_probability
 FROM latest_scores
 WHERE rn = 1
 GROUP BY risk_band
@@ -88,6 +96,8 @@ WITH latest_scores AS (
         cs.id AS score_id,
         cs.default_probability,
         cs.risk_band,
+        cs.model_version,
+        cs.decision,
         cs.scored_at,
         ROW_NUMBER() OVER (
             PARTITION BY cs.counterparty_id
@@ -101,9 +111,12 @@ SELECT
     ls.score_id,
     ls.default_probability,
     ls.risk_band,
+    ls.model_version,
+    ls.decision,
     ls.scored_at,
     cl.limit_amount,
     cl.current_exposure,
+    ROUND(CAST(COALESCE(ls.default_probability, 0.0) * COALESCE(cl.current_exposure, 0.0) * 0.45 AS NUMERIC), 2) AS expected_loss,
     CASE
         WHEN ls.risk_band = 'high'
             AND cl.limit_amount IS NOT NULL

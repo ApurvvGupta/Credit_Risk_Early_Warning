@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: credit-risk-early-warning
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: AUTO_SEED_DB
+        value: "true"
+      - key: MODEL_PATH
+        value: /app/artifacts/credit_risk_pipeline.joblib
+      - key: DATABASE_URL
+        fromDatabase:
+          name: credit-risk-db
+          property: connectionString
+
+databases:
+  - name: credit-risk-db
+    plan: free
+    databaseName: credit_risk
+    user: credit_risk_user
