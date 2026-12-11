@@ -139,6 +139,32 @@ CATEGORY_LABELS: dict[str, dict[str, str]] = {
     },
 }
 
+GMSC_DEFAULT_BASELINE: dict[str, Any] = {
+    "RevolvingUtilizationOfUnsecuredLines": 0.154,
+    "age": 52.0,
+    "NumberOfTime30-59DaysPastDueNotWorse": 0.0,
+    "DebtRatio": 0.3665,
+    "MonthlyIncome": 5400.0,
+    "NumberOfOpenCreditLinesAndLoans": 8.0,
+    "NumberOfTimes90DaysLate": 0.0,
+    "NumberRealEstateLoansOrLines": 1.0,
+    "NumberOfTime60-89DaysPastDueNotWorse": 0.0,
+    "NumberOfDependents": 0.0,
+}
+
+GMSC_FEATURE_LABELS: dict[str, str] = {
+    "RevolvingUtilizationOfUnsecuredLines": "Revolving Credit Utilization",
+    "age": "Borrower Age (Years)",
+    "NumberOfTime30-59DaysPastDueNotWorse": "30-59 Days Past Due Count",
+    "DebtRatio": "Debt-to-Income Ratio",
+    "MonthlyIncome": "Monthly Gross Income ($)",
+    "NumberOfOpenCreditLinesAndLoans": "Open Credit Lines & Loans",
+    "NumberOfTimes90DaysLate": "90+ Days Past Due Count",
+    "NumberRealEstateLoansOrLines": "Real Estate Loans / Lines",
+    "NumberOfTime60-89DaysPastDueNotWorse": "60-89 Days Past Due Count",
+    "NumberOfDependents": "Dependents",
+}
+
 
 def compute_baseline_from_frame(features: pd.DataFrame) -> dict[str, Any]:
     """Compute population median/mode reference values from a training feature frame."""
@@ -151,16 +177,22 @@ def compute_baseline_from_frame(features: pd.DataFrame) -> dict[str, Any]:
     return baseline
 
 
-def load_baseline(path: Path = DEFAULT_BASELINE_PATH) -> dict[str, Any]:
-    """Load saved training baseline if present, otherwise return built-in reference defaults."""
+def load_baseline(
+    path: Path = DEFAULT_BASELINE_PATH,
+    fallback: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Load saved training baseline if present, otherwise return reference defaults."""
+    base = dict(DEFAULT_BASELINE if fallback is None else fallback)
     if path.exists():
         loaded = json.loads(path.read_text(encoding="utf-8"))
-        return {**DEFAULT_BASELINE, **loaded}
-    return dict(DEFAULT_BASELINE)
+        return {**base, **loaded}
+    return base
 
 
 def format_feature_value(feature: str, value: Any) -> str:
     """Format a raw feature code or numeric value into a human-readable string."""
+    if value is None or pd.isna(value):
+        return "Not Reported (Imputed)"
     if feature in CATEGORY_LABELS:
         code = str(value)
         meaning = CATEGORY_LABELS[feature].get(code)
@@ -189,11 +221,22 @@ def _is_sklearn_estimator(model: Any) -> bool:
     return type(model).__module__.startswith("sklearn.")
 
 
+def _values_differ(left: Any, right: Any) -> bool:
+    left_na = left is None or pd.isna(left)
+    right_na = right is None or pd.isna(right)
+    if left_na and right_na:
+        return False
+    if left_na or right_na:
+        return True
+    return left != right
+
+
 def score_with_explanation(
     model: Any,
     features: dict[str, Any],
     baseline: dict[str, Any] | None = None,
     top_k: int = 5,
+    feature_labels: dict[str, str] | None = None,
 ) -> tuple[float, list[dict[str, Any]], str]:
     """Predict default probability and compute per-applicant feature contributions.
 
@@ -202,11 +245,14 @@ def score_with_explanation(
     call for lightweight test stubs so stub iterators are never over-consumed.
     """
     reference = baseline if baseline is not None else load_baseline()
+    labels = FEATURE_LABELS if feature_labels is None else feature_labels
     if not _is_sklearn_estimator(model):
         prob = float(model.predict_proba(pd.DataFrame([features]))[:, 1][0])
         return prob, [], ""
 
-    changed_cols = [col for col in features if features[col] != reference.get(col)]
+    changed_cols = [
+        col for col in features if col in reference and _values_differ(features[col], reference[col])
+    ]
     batch_rows = [features]
     for col in changed_cols:
         perturbed = dict(features)
@@ -221,7 +267,7 @@ def score_with_explanation(
         impact = round(base_prob - float(perturbed_prob), 4)
         if impact == 0.0:
             continue
-        label = FEATURE_LABELS.get(col, col)
+        label = labels.get(col, col)
         display_value = format_feature_value(col, features[col])
         baseline_display = format_feature_value(col, reference[col])
         direction = "increases_risk" if impact > 0 else "decreases_risk"
@@ -230,7 +276,7 @@ def score_with_explanation(
             {
                 "feature": col,
                 "label": label,
-                "value": features[col],
+                "value": None if (features[col] is None or pd.isna(features[col])) else features[col],
                 "display_value": display_value,
                 "baseline_value": baseline_display,
                 "impact": impact,
@@ -255,3 +301,36 @@ def score_with_explanation(
         summary = "; ".join(parts)
 
     return base_prob, top_drivers, summary
+
+
+def build_policy_decision(
+    probability: float,
+    top_drivers: list[dict[str, Any]],
+    current_exposure: float | None = None,
+    limit_amount: float | None = None,
+    moderate_threshold: float = 0.25,
+    high_threshold: float = 0.5,
+) -> tuple[str, list[str]]:
+    """Convert calibrated PD and exposure standing into underwriting decision + reason codes."""
+    over_limit = (
+        limit_amount is not None
+        and current_exposure is not None
+        and current_exposure > limit_amount
+    )
+    if probability >= high_threshold:
+        decision = "decline"
+    elif probability >= moderate_threshold or over_limit:
+        decision = "manual_review"
+    else:
+        decision = "approve"
+
+    reasons = [
+        f"{d['label']}: {d['display_value']} (+{d['impact'] * 100:.2f} pp default risk vs baseline)"
+        for d in top_drivers
+        if d.get("impact", 0.0) > 0
+    ]
+    if over_limit:
+        reasons.insert(0, "Credit limit breach: current exposure exceeds approved facility limit.")
+    if not reasons and decision != "approve":
+        reasons.append(f"Elevated portfolio default probability ({probability * 100:.2f}%).")
+    return decision, reasons[:4]
