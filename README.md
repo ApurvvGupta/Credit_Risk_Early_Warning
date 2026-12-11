@@ -1,16 +1,16 @@
 # Credit Risk Early Warning System
 
-An end-to-end credit-risk scoring, portfolio monitoring, and early-warning platform combining a scikit-learn classification pipeline, a FastAPI service backed by a normalized SQLite database with SQL window-function reporting, Population Stability Index (PSI) drift monitoring, and a .NET 8 C# batch scoring client.
+An end-to-end credit-risk scoring, portfolio monitoring, BYO-CSV Auto-ML, and early-warning platform combining calibrated scikit-learn / XGBoost / LightGBM pipelines (`1k` & `150k` loan benchmarks + custom CSV model training), a FastAPI service backed by dual **SQLite / PostgreSQL** persistence with SQL window-function analytics, Expected Loss ($EL = PD \times EAD \times LGD$) & macro stress-testing, live Population Stability Index (PSI) drift monitoring, SSRF-guarded Slack/webhook alerts, and a .NET 8 C# batch scoring client.
 
 ## What It Demonstrates
 
-- **Credit-default modeling & calibration:** Reproducible ingestion across both **UCI German Credit** (`1,000` rows) and **Give Me Some Credit** (`150,000` rows via chunked streaming + `float32`/`int32`/`int8` downcasting in `src/datasets.py`), benchmarking Logistic Regression, Random Forest, XGBoost, and LightGBM via stratified cross-validation (`roc_auc`), followed by Platt sigmoid calibration (`CalibratedClassifierCV`) with Brier score, Gini, KS, and quantile reliability comparison (`src/train.py`).
-- **Explainability & fairness diagnostics:** Global permutation importance (`artifacts/permutation_importance.csv`), per-applicant local feature attribution (`src/explain.py`), and age-group fairness reporting (`under_30` vs `30_and_over`).
-- **Normalized SQLite persistence:** Counterparties, time-indexed credit scores, and credit limits/exposures with foreign-key enforcement and WAL concurrency (`db/schema.sql`, `db/seed.sql`, `src/db.py`).
-- **SQL window-function analytics & alerts:** `ROW_NUMBER()` for latest counterparty scores, `RANK()` for portfolio risk ranking, portfolio risk-band aggregation, and automated high-risk / limit-breach alerting (`db/queries.sql`).
-- **FastAPI REST service & live web console:** Interactive Risk Operations Dashboard at `GET /` (`src/static/index.html`) plus Swagger `/docs` and typed Pydantic endpoints (`src/api.py`) returning calibrated probabilities and per-applicant risk drivers.
-- **Cross-platform .NET 8 integration:** Async C# console client using `HttpClient`, immutable `record` DTOs, and per-row resilient batch scoring (`client-csharp/`), backed by xUnit tests (`client-csharp.Tests/`).
-- **Drift monitoring, CI & containers:** Numeric PSI drift CLI (`src/monitoring.py`), automated `pytest` + xUnit suites (`tests/`, `client-csharp.Tests/`), GitHub Actions CI (`.github/workflows/ci.yml`), and `Dockerfile`.
+- **Multi-scale modeling & calibration:** Reproducible ingestion across **UCI German Credit** (`1,000` rows), **Give Me Some Credit** (`150,000` rows via `25k` chunked streaming & `float32` downcasting into `5.87 MB` RAM in `src/datasets.py`), plus **zero-code BYO-CSV Auto-ML** (`src/custom_models.py`). Benchmarks Logistic Regression, Random Forest, XGBoost, and LightGBM with Platt `sigmoid` calibration (`CalibratedClassifierCV`).
+- **Credit-industry evaluation:** ROC-AUC, Gini coefficient, Kolmogorov-Smirnov (KS) separation, Brier score, Expected Calibration Error (ECE), 95% bootstrap confidence intervals, asymmetric cost-optimal thresholding ($C_{FN}=5, C_{FP}=1$), decile capture/lift, and subgroup fairness ROC-AUC (`src/evaluation.py`).
+- **Explainability & underwriting decisions:** Global permutation importance, per-applicant baseline sensitivity explanations across German, GMSC (with missingness imputation), and arbitrary custom CSV models (`src/explain.py`), plus adverse-action policy recommendations.
+- **Dual SQLite / PostgreSQL persistence & auditability:** 8 normalized tables (`counterparties`, `credit_scores`, `credit_limits`, `exposure_audit_log`, `scored_feature_logs`, `policy_settings`, `custom_models`, `alert_dispatches`) with automatic migrations (`db/schema.sql`, `db/schema_postgres.sql`, `src/db.py`).
+- **SQL window-function analytics, stress testing & alerts:** `ROW_NUMBER()` latest scores, `RANK()` portfolio risk ranking, Expected Loss ($EL$), macro PD/exposure shock simulations, and SSRF-checked Slack/JSON webhook alerting (`db/queries.sql`).
+- **6-view Enterprise Risk Console (`GET /`):** Overview KPIs, Alerts/Stress Testing/Policy Controls, Watchlist Import/Export + PD History Drilldown, Commercial/150k Consumer/Batch CSV Underwriting, **Custom Models Studio & API Snippet Kit**, and SVG Model Governance & Live PSI Drift Monitor (`src/static/index.html`).
+- **Cross-platform .NET 8 client, containers & CI:** Async C# batch client (`client-csharp/`, xUnit tests in `client-csharp.Tests/`), Docker, `render.yaml` deployment blueprint, and 4-job GitHub Actions CI (`python-tests`, live `postgres-tests`, `dotnet-tests`, `docker-build`).
 
 ## Architecture
 
@@ -140,30 +140,40 @@ Evaluated on the UCI German Credit dataset (80/20 stratified split; held-out tes
 | `logistic_regression` | 0.7687 | 0.8061 | 0.6329 | 0.1824 | 0.1562 |
 
 - **Held-Out Test Metrics (Calibrated `random_forest`):**
-  - **ROC-AUC:** `0.7954` | **Gini:** `0.5907` | **KS Statistic:** `0.4881` (at threshold `0.364`)
-  - **Average Precision:** `0.6443`
-  - **Brier Score:** `0.1612` (improved from `0.1859` uncalibrated; mean predicted probability `0.3099` vs `0.3000` test base rate)
-  - **F1 Score (default class, threshold 0.5):** `0.5143` (precision `0.6000`, recall `0.4500`, overall accuracy `0.7450`)
-- **Age-Group Fairness Diagnostic (Test Set, threshold 0.5):**
-  - `30_and_over`: default rate `0.2149`, TPR `0.4231`, FPR `0.1263`
-  - `under_30`: default rate `0.4304`, TPR `0.4706`, FPR `0.1333`
+  - **ROC-AUC:** `0.7954` (95% CI `[0.7243, 0.8571]`) | **Gini:** `0.5907` | **KS Statistic:** `0.4881` (cutoff `0.364`)
+  - **Average Precision:** `0.6443` | **Cost-Optimal Threshold (`5:1` FN/FP):** `0.2019` (`recall 0.9000`, `f1 0.6034`, expected cost `0.475` per loan)
+  - **Calibration:** **Brier `0.1612`** (from `0.1859` raw) | **ECE `0.0554`** (from `0.1432` raw)
+  - **Top-Decile Lift:** `2.50x` (`75.0%` default rate in top 10% riskiest loans; `41.67%` cumulative capture in top 20%)
+- **Age-Group Fairness Diagnostic (Test Set):**
+  - `30_and_over`: default rate `0.2149`, ROC-AUC `0.8328`, TPR `0.4231`, FPR `0.1263`
+  - `under_30`: default rate `0.4304`, ROC-AUC `0.7340`, TPR `0.4706`, FPR `0.1333`
 - **Top Permutation Importance Drivers (`artifacts/permutation_importance.csv`):** `checking_status` (`0.1360`), `duration_months` (`0.0148`), `credit_amount` (`0.0133`), `purpose` (`0.0127`), `credit_history` (`0.0096`).
 
 ### Large-Scale Benchmark: Give Me Some Credit (`artifacts/gmsc/metrics.json`)
 
-Evaluated on 150,000 consumer loans (`6.68%` default prevalence, `33,655` missing income/dependent cells handled via median + missingness indicator inside `ColumnTransformer`) ingested in `25,000`-row chunks (`0.0642s`, `5.87 MB` RAM; 80/20 stratified split: `120,000` train / `30,000` held-out test):
+Evaluated on 150,000 consumer loans (`6.68%` default prevalence, `33,655` missing income/dependent cells handled via median + missingness indicator inside `ColumnTransformer`) ingested in `25,000`-row chunks (`0.0839s`, `5.87 MB` RAM; 80/20 stratified split: `120,000` train / `30,000` held-out test):
 
 - **Selected Model:** `lightgbm` (highest 3-fold CV ROC-AUC) with 3-fold `sigmoid` calibration
+  - **Test ROC-AUC:** `0.8698` (95% CI `[0.8623, 0.8779]`) | **Gini:** `0.7395` | **KS:** `0.5817` (cutoff `0.0724`)
+  - **Calibration:** **Brier `0.0486`** (from `0.1402` raw) | **ECE `0.0030`** (slashed 98.8% from `0.2520` raw)
+  - **Top-Decile Lift:** **`5.6409x`** (**`56.41%`** of all defaults captured in top 10%; **`73.42%`** captured in top 20%)
 - **4-Model Benchmark (150k Rows — Train & Held-Out Test):**
 
 | Candidate Model | CV ROC-AUC | Test ROC-AUC | Gini | KS | Raw Brier | Calibrated Brier | Train + Cal Time |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `lightgbm` *(selected)* | **0.8642** | **0.8698** | **0.7395** | **0.5817** | 0.1402 | **0.0486** | **2.594s** |
-| `xgboost` | 0.8640 | 0.8691 | 0.7383 | 0.5812 | 0.1402 | 0.0491 | 3.829s |
-| `random_forest` | 0.8633 | 0.8671 | 0.7342 | 0.5785 | 0.1312 | 0.0493 | 7.960s |
-| `logistic_regression` | 0.7887 | 0.8008 | 0.6016 | 0.4527 | 0.1796 | 0.0618 | 0.899s |
+| `lightgbm` *(selected)* | **0.8642** | **0.8698** | **0.7395** | **0.5817** | 0.1402 | **0.0486** | **3.087s** |
+| `xgboost` | 0.8640 | 0.8691 | 0.7383 | 0.5812 | 0.1402 | 0.0491 | 6.422s |
+| `random_forest` | 0.8633 | 0.8671 | 0.7342 | 0.5785 | 0.1312 | 0.0493 | 8.993s |
+| `logistic_regression` | 0.7887 | 0.8008 | 0.6016 | 0.4527 | 0.1796 | 0.0618 | 0.906s |
 
 - **Top Permutation Importance Drivers (`artifacts/gmsc/permutation_importance.csv`):** `RevolvingUtilizationOfUnsecuredLines` (`0.0599`), `NumberOfTime30-59DaysPastDueNotWorse` (`0.0379`), `NumberOfTimes90DaysLate` (`0.0312`), `NumberOfTime60-89DaysPastDueNotWorse` (`0.0168`), `age` (`0.0107`).
+
+## Additional Product Endpoints
+
+- **150k Model & Batch CSV Scoring:** `POST /score/gmsc`, `POST /score/batch`, `POST /score/batch-csv`
+- **Custom BYO-CSV Studio:** `GET /models/sample-csv`, `POST /models/train-csv` (rate & size guarded), `GET /models`, `POST /models/{slug}/score`, `POST /models/{slug}/score-csv`, `DELETE /models/{slug}`
+- **Portfolio Onboarding, Export & Audit:** `POST /counterparties`, `POST /counterparties/import-csv`, `GET /counterparties/{id}`, `GET /reports/portfolio.csv`, `GET /reports/executive-brief`, `GET /audit-log`, `POST /demo/reset`
+- **Policy, Stress Testing, Drift & Webhooks:** `GET|PUT /policy`, `POST /reports/stress-test`, `GET /monitoring/drift`, `POST /alerts/dispatch`, `GET /alerts/dispatches`
 
 ## How to Run
 
@@ -177,15 +187,13 @@ python -m src.train                  # UCI German Credit (1k rows -> artifacts/)
 python -m src.train --dataset gmsc   # Give Me Some Credit (150k rows -> artifacts/gmsc/)
 ```
 
-`src.train` downloads the requested dataset once if missing, runs stratified cross-validation + probability calibration across all 4 candidate models, and saves `credit_risk_pipeline.joblib`, `metrics.json`, `feature_baseline.json`, and `permutation_importance.csv` into `artifacts/` (or `artifacts/gmsc/`).
-
-### 2. Initialize & Seed SQLite Database
+### 2. Database Setup (SQLite Local or PostgreSQL Cloud)
 
 ```bash
-python -m src.db --seed
+python -m src.db --seed              # Local SQLite (data/credit_risk.db) with WAL
 ```
 
-Uses `DB_PATH` if set, otherwise `data/credit_risk.db`, enabling `PRAGMA foreign_keys = ON` and `PRAGMA journal_mode = WAL`, and loading 10 sample counterparties and credit limits from `db/seed.sql`.
+To target PostgreSQL instead, set `DATABASE_URL=postgresql://user:pass@host:5432/credit_risk` (see `.env.example` and `db/schema_postgres.sql`). Render one-click cloud blueprint config is included in `render.yaml` (`AUTO_SEED_DB=true`, `AUTO_TRAIN=true`).
 
 ### 3. Start the FastAPI Server
 
