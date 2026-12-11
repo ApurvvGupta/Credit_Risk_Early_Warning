@@ -798,3 +798,61 @@ def test_watchlist_onboarding_portfolio_csv_webhook_and_demo_reset(
     assert reset_resp.status_code == 200
     assert reset_resp.json() == {"reset": True, "counterparties_seeded": 10}
     assert client.get("/counterparties").json()["count"] == 10
+
+
+def test_custom_train_limits_rate_guard_and_auto_train_hook(
+    client: TestClient,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(api, "MODEL_PATH", tmp_path / "model.joblib")
+    api._TRAIN_RATE_WINDOW.clear()
+
+    # 1. Payload byte limit returns 413.
+    monkeypatch.setattr(api, "MAX_CUSTOM_CSV_BYTES", 60)
+    oversize = client.post(
+        "/models/train-csv",
+        json={"display_name": "Big", "target_column": "y", "csv_content": "a,b,y\n" + "1,2,0\n" * 20},
+    )
+    assert oversize.status_code == 413
+
+    # 2. Row count limit returns 422.
+    monkeypatch.setattr(api, "MAX_CUSTOM_CSV_BYTES", 2 * 1024 * 1024)
+    monkeypatch.setattr(api, "MAX_CUSTOM_CSV_ROWS", 10)
+    too_many_rows = client.post(
+        "/models/train-csv",
+        json={"display_name": "Many", "target_column": "y", "csv_content": "a,b,y\n" + "1,2,0\n" * 15},
+    )
+    assert too_many_rows.status_code == 422
+
+    # 3. Sliding-window rate limit returns 429 on 2nd rapid request when limit=1.
+    monkeypatch.setenv("MAX_TRAIN_REQUESTS_PER_MINUTE", "1")
+    api._TRAIN_RATE_WINDOW.clear()
+    short_csv = "a,b,y\n" + "1,2,0\n" * 4
+    first = client.post(
+        "/models/train-csv",
+        json={"display_name": "Rate Test", "target_column": "y", "csv_content": short_csv},
+    )
+    assert first.status_code == 422  # Passes rate limiter & Pydantic, fails >= 20 rows check
+    second = client.post(
+        "/models/train-csv",
+        json={"display_name": "Rate Test", "target_column": "y", "csv_content": short_csv},
+    )
+    assert second.status_code == 429
+
+    # 4. Verify _bootstrap_default_model hot-loads api.model safely.
+    import joblib
+    import src.train as train_mod
+
+    monkeypatch.setenv("MAX_TRAIN_REQUESTS_PER_MINUTE", "10")
+    api._TRAIN_RATE_WINDOW.clear()
+
+    def fake_train(output_dir: str | None = None, dataset: str = "german") -> None:
+        Path(output_dir or tmp_path).mkdir(parents=True, exist_ok=True)
+        joblib.dump(DummyPredictor([0.33]), Path(output_dir or tmp_path) / "credit_risk_pipeline.joblib")
+
+    monkeypatch.setattr(train_mod, "main", fake_train)
+    monkeypatch.setattr(api, "MODEL_PATH", tmp_path / "auto" / "credit_risk_pipeline.joblib")
+    monkeypatch.setattr(api, "model", None)
+    api._bootstrap_default_model()
+    assert api.model is not None

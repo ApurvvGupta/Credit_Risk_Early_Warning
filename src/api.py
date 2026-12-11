@@ -7,9 +7,12 @@ import html
 import io
 import ipaddress
 import json
+import logging
 import os
 import shutil
+import threading
 import time
+from collections import defaultdict, deque
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -75,11 +78,34 @@ MODEL_PATH = Path(os.getenv("MODEL_PATH", "artifacts/credit_risk_pipeline.joblib
 _GMSC_ENV = os.getenv("GMSC_MODEL_PATH")
 GMSC_MODEL_PATH = Path(_GMSC_ENV) if _GMSC_ENV else MODEL_PATH.parent / "gmsc" / "credit_risk_pipeline.joblib"
 DASHBOARD_PATH = Path(__file__).resolve().parent / "static" / "index.html"
+LOGGER = logging.getLogger(__name__)
+
+MAX_CUSTOM_CSV_BYTES = 2 * 1024 * 1024
+MAX_CUSTOM_CSV_ROWS = 5_000
+MAX_TRAIN_REQUESTS_PER_MINUTE = int(os.getenv("MAX_TRAIN_REQUESTS_PER_MINUTE", "10"))
+_TRAIN_RATE_WINDOW: dict[str, deque[float]] = defaultdict(deque)
+_MODEL_LOAD_LOCK = threading.Lock()
 
 model = normalize_model_for_inference(joblib.load(MODEL_PATH)) if MODEL_PATH.exists() else None
 gmsc_model = (
     normalize_model_for_inference(joblib.load(GMSC_MODEL_PATH)) if GMSC_MODEL_PATH.exists() else None
 )
+
+
+def _bootstrap_default_model() -> None:
+    """Train and hot-load the primary UCI German Credit model in background when enabled."""
+    global model
+    try:
+        from src.train import main as train_main
+
+        train_main(output_dir=str(MODEL_PATH.parent), dataset="german")
+        if MODEL_PATH.exists():
+            loaded = normalize_model_for_inference(joblib.load(MODEL_PATH))
+            with _MODEL_LOAD_LOCK:
+                model = loaded
+            LOGGER.info("Background startup training completed for %s", MODEL_PATH)
+    except Exception as exc:  # pragma: no cover - runtime network resilience guard
+        LOGGER.warning("Background auto-training failed: %s", exc)
 
 
 def _load_model_version(metrics_path: Path, default_name: str) -> str:
@@ -110,11 +136,17 @@ def require_api_key(x_api_key: str | None = Header(default=None, alias="X-API-Ke
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Ensure schema initialization (and optional startup seeding) before serving requests."""
+    """Ensure schema initialization, optional seeding, and optional background auto-training."""
     if os.getenv("AUTO_SEED_DB", "").strip().lower() in {"1", "true", "yes"}:
         seed_if_empty()
     else:
         ensure_db_initialized()
+    if (
+        os.getenv("AUTO_TRAIN", "").strip().lower() in {"1", "true", "yes"}
+        and model is None
+        and not MODEL_PATH.exists()
+    ):
+        threading.Thread(target=_bootstrap_default_model, daemon=True).start()
     yield
 
 
@@ -1044,9 +1076,39 @@ def get_custom_models_list() -> dict[str, Any]:
     return {"count": len(items), "models": items}
 
 
+def _enforce_train_rate_limit(client_host: str) -> None:
+    limit = int(os.getenv("MAX_TRAIN_REQUESTS_PER_MINUTE", str(MAX_TRAIN_REQUESTS_PER_MINUTE)))
+    if limit <= 0:
+        return
+    now = time.monotonic()
+    bucket = _TRAIN_RATE_WINDOW[client_host]
+    while bucket and (now - bucket[0]) > 60.0:
+        bucket.popleft()
+    if len(bucket) >= limit:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Custom model training rate limit exceeded ({limit}/min). Try again shortly.",
+        )
+    bucket.append(now)
+
+
 @app.post("/models/train-csv", dependencies=[Depends(require_api_key)])
-def train_custom_model(payload: CustomModelTrainRequest) -> dict[str, Any]:
+def train_custom_model(payload: CustomModelTrainRequest, request: Request) -> dict[str, Any]:
     """Train, calibrate, benchmark, and deploy a custom credit model from any user CSV."""
+    client_host = request.client.host if request.client else "unknown"
+    _enforce_train_rate_limit(client_host)
+    if len(payload.csv_content.encode("utf-8")) > MAX_CUSTOM_CSV_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"CSV payload exceeds {MAX_CUSTOM_CSV_BYTES // (1024 * 1024)} MB safety limit.",
+        )
+    line_count = len(payload.csv_content.strip().splitlines())
+    if line_count > MAX_CUSTOM_CSV_ROWS + 1:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Custom CSV training is limited to {MAX_CUSTOM_CSV_ROWS} data rows per request.",
+        )
+
     ensure_db_initialized()
     try:
         trained = train_custom_model_from_csv(

@@ -7,6 +7,8 @@ services:
     envVars:
       - key: AUTO_SEED_DB
         value: "true"
+      - key: AUTO_TRAIN
+        value: "true"
       - key: MODEL_PATH
         value: /app/artifacts/credit_risk_pipeline.joblib
       - key: DATABASE_URL
