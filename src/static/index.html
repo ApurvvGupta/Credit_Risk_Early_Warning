@@ -770,10 +770,96 @@
 
     .stress-form {
       display: grid;
-      grid-template-columns: 1fr 160px auto;
+      grid-template-columns: 1.2fr 150px 150px 1.2fr auto;
       gap: 12px;
       align-items: end;
     }
+
+    textarea.csv-input {
+      width: 100%;
+      min-height: 150px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background-color: var(--surface);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.45;
+      resize: vertical;
+    }
+
+    textarea.csv-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
+    }
+
+    .decision-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      margin-top: 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background-color: var(--surface);
+    }
+
+    .reason-list {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .reason-list li { margin-bottom: 4px; }
+
+    .svg-chart {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-swatch {
+      width: 12px;
+      height: 3px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .inline-limit-form {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .audit-item {
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+    }
+
+    .audit-item:last-child { border-bottom: none; }
 
     .detail-kv {
       display: grid;
@@ -797,6 +883,10 @@
     }
 
     /* Responsive */
+    @media (max-width: 1180px) {
+      .stress-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
     @media (max-width: 1040px) {
       .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .two-col, .split-underwriting, .split-portfolio { grid-template-columns: 1fr; }
@@ -860,6 +950,13 @@
               Score &amp; Explain
             </span>
           </button>
+          <button type="button" class="nav-item" data-page="custom" onclick="navigateTo('custom')">
+            <span class="nav-left">
+              <svg class="nav-icon" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+              Custom Models &amp; API
+            </span>
+            <span id="nav-custom-count" class="nav-count">0</span>
+          </button>
           <button type="button" class="nav-item" data-page="model" onclick="navigateTo('model')">
             <span class="nav-left">
               <svg class="nav-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -875,6 +972,10 @@
           <span id="health-text">Checking API...</span>
         </div>
         <div class="status-line muted" id="sidebar-model-text" style="font-size: 12px;">Loading model...</div>
+        <div id="api-key-box" style="display:none; padding: 4px 10px;">
+          <label for="api-key-input" style="font-size:11px; display:block; margin-bottom:4px;">X-API-Key (Protected Mode)</label>
+          <input id="api-key-input" type="password" placeholder="Enter API key" style="padding:5px 8px; font-size:12px;" oninput="saveApiKey(this.value)" />
+        </div>
         <a class="nav-item" href="/docs" target="_blank" rel="noopener">
           <span class="nav-left">
             <svg class="nav-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
@@ -904,8 +1005,24 @@
               <p class="page-subtitle">Real-time credit default exposure, risk distribution, and active early-warning triggers.</p>
             </div>
             <div class="page-actions">
-              <button type="button" class="btn" onclick="refreshAll()">Refresh</button>
+              <button type="button" class="btn" onclick="resetDemoSandbox()">Reset Sandbox</button>
+              <a class="btn" href="/reports/executive-brief" download="credit_risk_executive_brief.html">Export Executive Brief</a>
               <button type="button" class="btn btn-primary" onclick="navigateTo('underwriting')">Score Application</button>
+            </div>
+          </div>
+
+          <div id="quickstart-bar" class="card" style="padding: 14px 18px; margin-bottom: 20px; background-color: var(--surface-subtle);">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+              <div>
+                <strong style="font-size:13.5px;">Quickstart Workflows</strong>
+                <span class="muted" style="font-size:12.5px; margin-left:8px;">Try scoring your own CSV, running a recession shock, or connecting the REST API</span>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <button type="button" class="btn btn-sm" onclick="navigateTo('custom')">Train Custom CSV Model</button>
+                <button type="button" class="btn btn-sm" onclick="navigateTo('alerts')">Run Recession Stress Test</button>
+                <button type="button" class="btn btn-sm" onclick="navigateTo('underwriting'); setScoringMode('gmsc', document.querySelector('[data-score-mode=gmsc]'))">Score 150k LightGBM</button>
+                <button type="button" class="banner-close" onclick="document.getElementById('quickstart-bar').style.display='none'" aria-label="Dismiss quickstart">&times;</button>
+              </div>
             </div>
           </div>
 
@@ -918,17 +1035,17 @@
             <div class="kpi-card">
               <div class="kpi-label">Active Alerts</div>
               <div class="kpi-value" id="kpi-alerts">-</div>
-              <div class="kpi-context">High risk or limit breach</div>
+              <div class="kpi-context" id="kpi-high-risk-sub">- high risk entities</div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label">High-Risk Entities</div>
-              <div class="kpi-value" id="kpi-high-risk">-</div>
-              <div class="kpi-context">Default probability &ge; 50%</div>
+              <div class="kpi-label">Portfolio Exposure</div>
+              <div class="kpi-value" id="kpi-exposure">-</div>
+              <div class="kpi-context" id="kpi-limit-sub">Against total limits</div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label">Avg Portfolio PD</div>
-              <div class="kpi-value" id="kpi-avg-pd">-</div>
-              <div class="kpi-context" id="kpi-model-sub">Calibrated probability</div>
+              <div class="kpi-label">Expected Loss (EL)</div>
+              <div class="kpi-value" id="kpi-expected-loss">-</div>
+              <div class="kpi-context" id="kpi-avg-pd-sub">45% LGD · Weighted PD -</div>
             </div>
           </div>
 
@@ -973,6 +1090,7 @@
                     <th class="align-right">Default PD</th>
                     <th>Risk Band</th>
                     <th class="align-right">Exposure / Limit</th>
+                    <th class="align-right">Expected Loss</th>
                   </tr>
                 </thead>
                 <tbody id="overview-ranking-tbody"></tbody>
@@ -993,6 +1111,71 @@
             </div>
           </div>
 
+          <div class="two-col">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="section-title">Macro Stress-Test Simulator</h2>
+                  <p class="section-desc">Shock portfolio PDs, exposures, and LGD via <span class="mono">POST /reports/stress-test</span></p>
+                </div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm" onclick="applyStressPreset(1.35, 10, 0.50)">Mild</button>
+                  <button type="button" class="btn btn-sm" onclick="applyStressPreset(2.0, 20, 0.60)">Severe Recession</button>
+                </div>
+              </div>
+              <div class="form-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+                <div class="field">
+                  <label for="shock-pd-mult">PD Multiplier (x)</label>
+                  <input id="shock-pd-mult" type="number" min="0.5" max="10" step="0.05" value="1.5" />
+                </div>
+                <div class="field">
+                  <label for="shock-exp-pct">Exposure Shock (%)</label>
+                  <input id="shock-exp-pct" type="number" min="-50" max="200" step="1" value="15" />
+                </div>
+                <div class="field">
+                  <label for="shock-lgd">Stressed LGD (%)</label>
+                  <input id="shock-lgd" type="number" min="5" max="100" step="1" value="55" />
+                </div>
+              </div>
+              <div class="form-footer" style="margin-top:12px;">
+                <span class="section-desc" id="stress-test-summary-meta">Run simulation to inspect capital buffer impact.</span>
+                <button type="button" class="btn btn-primary btn-sm" onclick="runPortfolioStressTest()">Run Stress Test</button>
+              </div>
+              <div id="stress-test-results" style="margin-top:12px;"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="section-title">Underwriting Policy &amp; LGD</h2>
+                  <p class="section-desc">Live thresholds &amp; loss assumptions via <span class="mono">PUT /policy</span></p>
+                </div>
+              </div>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="pol-mod">Moderate Review Cutoff (%)</label>
+                  <input id="pol-mod" type="number" min="1" max="80" step="1" value="25" />
+                </div>
+                <div class="field">
+                  <label for="pol-high">High-Risk / Decline Cutoff (%)</label>
+                  <input id="pol-high" type="number" min="5" max="99" step="1" value="50" />
+                </div>
+                <div class="field">
+                  <label for="pol-lgd">Loss Given Default LGD (%)</label>
+                  <input id="pol-lgd" type="number" min="1" max="100" step="1" value="45" />
+                </div>
+                <div class="field">
+                  <label for="pol-webhook">Alert Webhook URL (Optional)</label>
+                  <input id="pol-webhook" type="url" placeholder="https://hooks.example.com/alerts" />
+                </div>
+              </div>
+              <div class="form-footer" style="margin-top:12px;">
+                <span class="section-desc">Updates portfolio Expected Loss and future scoring policy immediately.</span>
+                <button type="button" class="btn btn-primary btn-sm" onclick="savePolicySettings()">Save Policy</button>
+              </div>
+            </div>
+          </div>
+
           <div class="card">
             <div class="card-header">
               <div>
@@ -1006,10 +1189,18 @@
                 <select id="stress-counterparty" onchange="onStressCounterpartyChange()"></select>
               </div>
               <div class="field">
-                <label for="stress-exposure">Current Exposure ($)</label>
+                <label for="stress-exposure">Exposure ($)</label>
                 <input id="stress-exposure" type="number" min="0" step="any" value="0" />
               </div>
-              <button type="button" class="btn btn-primary" onclick="applyExposureUpdate()">Update Exposure</button>
+              <div class="field">
+                <label for="stress-limit">Credit Limit ($)</label>
+                <input id="stress-limit" type="number" min="0" step="any" placeholder="Keep existing" />
+              </div>
+              <div class="field">
+                <label for="stress-note">Audit Note</label>
+                <input id="stress-note" type="text" maxlength="200" placeholder="e.g., Q4 trade line review" />
+              </div>
+              <button type="button" class="btn btn-primary" onclick="applyExposureUpdate()">Update</button>
             </div>
             <div id="stress-meta" class="section-desc" style="margin-top: 10px;"></div>
           </div>
@@ -1041,10 +1232,64 @@
                     <th class="align-right">Latest PD</th>
                     <th class="align-right">Exposure</th>
                     <th class="align-right">Credit Limit</th>
+                    <th class="align-right">Expected Loss</th>
                     <th>Reason</th>
                   </tr>
                 </thead>
                 <tbody id="alerts-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="section-title">Slack &amp; Webhook Early-Warning Dispatcher</h2>
+                <p class="section-desc">Format and send active alerts to your configured webhook via <span class="mono">POST /alerts/dispatch</span></p>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm" onclick="dispatchAlertWebhook(true)">Preview Slack / JSON Payload</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="dispatchAlertWebhook(false)">Send Alert Webhook</button>
+              </div>
+            </div>
+            <pre id="webhook-preview-box" class="mono" style="display:none; margin:0 0 12px; padding:12px; background:var(--surface-subtle); border:1px solid var(--border); border-radius:var(--radius-md); overflow-x:auto; font-size:12px;"></pre>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Destination</th>
+                    <th class="align-right">Alerts</th>
+                    <th>Status</th>
+                    <th>Detail</th>
+                  </tr>
+                </thead>
+                <tbody id="dispatch-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="section-title">Recent Exposure &amp; Limit Audit Trail</h2>
+                <p class="section-desc">Immutable log of credit facility limit and exposure modifications</p>
+              </div>
+              <span id="audit-count-label" class="muted" style="font-size: 12.5px;">0 events</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Counterparty</th>
+                    <th>Action</th>
+                    <th class="align-right">Exposure Change</th>
+                    <th class="align-right">Limit Change</th>
+                    <th>Note</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-tbody"></tbody>
               </table>
             </div>
           </div>
@@ -1058,8 +1303,52 @@
               <p class="page-subtitle">Search, sort, and inspect counterparty credit scores, limits, and exposure utilization.</p>
             </div>
             <div class="page-actions">
-              <button type="button" class="btn" onclick="refreshAll()">Refresh</button>
+              <button type="button" class="btn" onclick="toggleWatchlistDrawer()">+ Add Customer / Watchlist</button>
+              <a class="btn" href="/reports/portfolio.csv" download="portfolio_risk_export.csv">Export Portfolio CSV</a>
               <button type="button" class="btn btn-primary" onclick="navigateTo('underwriting')">New Assessment</button>
+            </div>
+          </div>
+
+          <div id="watchlist-drawer" class="card" style="display:none;">
+            <div class="card-header">
+              <div>
+                <h2 class="section-title">Onboard Customers &amp; Credit Limits</h2>
+                <p class="section-desc">Add a single account via <span class="mono">POST /counterparties</span> or bulk import CSV via <span class="mono">POST /counterparties/import-csv</span></p>
+              </div>
+              <button type="button" class="banner-close" onclick="toggleWatchlistDrawer(false)" aria-label="Close">&times;</button>
+            </div>
+            <div class="two-col">
+              <form onsubmit="addSingleCounterparty(event)">
+                <div class="form-grid">
+                  <div class="field full">
+                    <label for="new-cp-name">Customer / Counterparty Name</label>
+                    <input id="new-cp-name" required placeholder="e.g., Nordic Freight Systems" />
+                  </div>
+                  <div class="field">
+                    <label for="new-cp-limit">Credit Limit ($)</label>
+                    <input id="new-cp-limit" type="number" min="0" step="any" value="250000" required />
+                  </div>
+                  <div class="field">
+                    <label for="new-cp-exp">Current Exposure ($)</label>
+                    <input id="new-cp-exp" type="number" min="0" step="any" value="90000" required />
+                  </div>
+                </div>
+                <div class="form-footer">
+                  <span class="section-desc">Creates entity &amp; logs initial facility limit</span>
+                  <button type="submit" class="btn btn-primary btn-sm">Add Customer</button>
+                </div>
+              </form>
+              <div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                  <label for="watchlist-csv-textarea">Bulk Watchlist CSV (`counterparty_name,limit_amount,current_exposure`)</label>
+                  <button type="button" class="btn btn-sm" onclick="loadSampleWatchlistCsv()">Load Sample CSV</button>
+                </div>
+                <textarea id="watchlist-csv-textarea" class="csv-input" style="min-height:110px;" placeholder="counterparty_name,limit_amount,current_exposure,note"></textarea>
+                <div class="form-footer">
+                  <span class="section-desc">Upserts up to 500 customers in one transaction</span>
+                  <button type="button" class="btn btn-primary btn-sm" onclick="importWatchlistCsv()">Import Watchlist CSV</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -1085,6 +1374,7 @@
                       <th class="sortable align-right" onclick="togglePortfolioSort('default_probability')">Default PD</th>
                       <th>Band</th>
                       <th class="sortable align-right" onclick="togglePortfolioSort('utilization')">Utilization</th>
+                      <th class="sortable align-right" onclick="togglePortfolioSort('expected_loss')">Expected Loss</th>
                     </tr>
                   </thead>
                   <tbody id="portfolio-tbody"></tbody>
@@ -1111,217 +1401,460 @@
           <div class="page-header">
             <div>
               <h1 class="page-title">Score &amp; Explain Credit Application</h1>
-              <p class="page-subtitle">Evaluate a 20-feature underwriting application and inspect per-applicant probability drivers.</p>
+              <p class="page-subtitle">Run single underwriting evaluations across Commercial (UCI 20-feature) or Consumer (150k LightGBM) models, or upload CSV batches.</p>
+            </div>
+            <div class="page-actions">
+              <div class="segmented" role="tablist" aria-label="Scoring mode">
+                <button type="button" class="active" data-score-mode="german" onclick="setScoringMode('german', this)">Commercial (20-Feature)</button>
+                <button type="button" data-score-mode="gmsc" onclick="setScoringMode('gmsc', this)">Consumer 150k (LightGBM)</button>
+                <button type="button" data-score-mode="batch" onclick="setScoringMode('batch', this)">Batch CSV Upload</button>
+              </div>
             </div>
           </div>
 
-          <div class="split-underwriting">
+          <div id="single-score-workspace" class="split-underwriting">
             <div class="card">
-              <div class="card-header">
-                <div>
-                  <h2 class="section-title">Application Inputs</h2>
-                  <p class="section-desc">Submits to <span class="mono">POST /score</span> and persists to SQLite</p>
-                </div>
-              </div>
-
-              <div class="presets">
-                <button type="button" class="btn btn-sm" onclick="applyPreset('low')">Preset: Prime Low-Risk</button>
-                <button type="button" class="btn btn-sm" onclick="applyPreset('moderate')">Preset: Moderate SME</button>
-                <button type="button" class="btn btn-sm" onclick="applyPreset('high')">Preset: High-Risk Borrower</button>
-              </div>
-
-              <form id="score-form" onsubmit="submitScore(event)">
-                <div class="form-grid">
-                  <div class="field full">
-                    <label for="f-counterparty_name">Counterparty Name</label>
-                    <input id="f-counterparty_name" name="counterparty_name" value="Beacon Retail Group" required />
-                  </div>
-
-                  <div class="field">
-                    <label for="f-checking_status">Checking Account</label>
-                    <select id="f-checking_status" name="checking_status">
-                      <option value="A11">&lt; 0 DM (Overdrawn) [A11]</option>
-                      <option value="A12">0 to 200 DM [A12]</option>
-                      <option value="A13">&ge; 200 DM / Salary [A13]</option>
-                      <option value="A14">No Checking Account [A14]</option>
-                    </select>
-                  </div>
-
-                  <div class="field">
-                    <label for="f-duration_months">Duration (Months)</label>
-                    <input id="f-duration_months" name="duration_months" type="number" min="1" max="72" value="24" required />
-                  </div>
-
-                  <div class="field">
-                    <label for="f-credit_amount">Credit Amount (DM)</label>
-                    <input id="f-credit_amount" name="credit_amount" type="number" min="1" step="any" value="3500" required />
-                  </div>
-
-                  <div class="field">
-                    <label for="f-credit_history">Credit History</label>
-                    <select id="f-credit_history" name="credit_history">
-                      <option value="A30">No credits / all paid [A30]</option>
-                      <option value="A31">Bank credits paid duly [A31]</option>
-                      <option value="A32">Existing paid duly [A32]</option>
-                      <option value="A33">Past payment delay [A33]</option>
-                      <option value="A34">Critical account [A34]</option>
-                    </select>
-                  </div>
-
-                  <div class="field">
-                    <label for="f-savings_status">Savings Balance</label>
-                    <select id="f-savings_status" name="savings_status">
-                      <option value="A61">&lt; 100 DM [A61]</option>
-                      <option value="A62">100 - 500 DM [A62]</option>
-                      <option value="A63">500 - 1000 DM [A63]</option>
-                      <option value="A64">&ge; 1000 DM [A64]</option>
-                      <option value="A65">Unknown / No savings [A65]</option>
-                    </select>
-                  </div>
-
-                  <div class="field">
-                    <label for="f-employment">Employment Tenure</label>
-                    <select id="f-employment" name="employment">
-                      <option value="A71">Unemployed [A71]</option>
-                      <option value="A72">&lt; 1 year [A72]</option>
-                      <option value="A73">1 - 4 years [A73]</option>
-                      <option value="A74">4 - 7 years [A74]</option>
-                      <option value="A75">&ge; 7 years [A75]</option>
-                    </select>
-                  </div>
-
-                  <div class="field">
-                    <label for="f-purpose">Loan Purpose</label>
-                    <select id="f-purpose" name="purpose">
-                      <option value="A40">New car [A40]</option>
-                      <option value="A41">Used car [A41]</option>
-                      <option value="A42">Furniture [A42]</option>
-                      <option value="A43">Radio / TV [A43]</option>
-                      <option value="A46">Education [A46]</option>
-                      <option value="A49">Business [A49]</option>
-                    </select>
-                  </div>
-
-                  <div class="field">
-                    <label for="f-age_years">Applicant Age</label>
-                    <input id="f-age_years" name="age_years" type="number" min="18" max="100" value="35" required />
-                  </div>
-
-                  <div class="field">
-                    <label for="f-installment_rate">Installment Rate (1-4)</label>
-                    <input id="f-installment_rate" name="installment_rate" type="number" min="1" max="4" value="3" required />
-                  </div>
-
-                  <div class="field">
-                    <label for="f-housing">Housing Status</label>
-                    <select id="f-housing" name="housing">
-                      <option value="A151">Rent [A151]</option>
-                      <option value="A152">Own [A152]</option>
-                      <option value="A153">Free [A153]</option>
-                    </select>
-                  </div>
-
-                  <div class="field">
-                    <label for="f-property_magnitude">Collateral / Property</label>
-                    <select id="f-property_magnitude" name="property_magnitude">
-                      <option value="A121">Real estate [A121]</option>
-                      <option value="A122">Savings / Life ins. [A122]</option>
-                      <option value="A123">Car / Other [A123]</option>
-                      <option value="A124">No property [A124]</option>
-                    </select>
-                  </div>
-
-                  <div class="field">
-                    <label for="f-other_installment_plans">Other Installments</label>
-                    <select id="f-other_installment_plans" name="other_installment_plans">
-                      <option value="A141">Bank [A141]</option>
-                      <option value="A142">Stores [A142]</option>
-                      <option value="A143">None [A143]</option>
-                    </select>
+              <div id="german-form-panel">
+                <div class="card-header">
+                  <div>
+                    <h2 class="section-title">Commercial Credit Application</h2>
+                    <p class="section-desc">Submits to <span class="mono">POST /score</span> &middot; Calibrated Random Forest</p>
                   </div>
                 </div>
 
-                <details class="disclosure">
-                  <summary>Additional borrower attributes (8 secondary fields)</summary>
+                <div class="presets">
+                  <button type="button" class="btn btn-sm" onclick="applyPreset('low')">Preset: Prime Low-Risk</button>
+                  <button type="button" class="btn btn-sm" onclick="applyPreset('moderate')">Preset: Moderate SME</button>
+                  <button type="button" class="btn btn-sm" onclick="applyPreset('high')">Preset: High-Risk Borrower</button>
+                </div>
+
+                <form id="score-form" onsubmit="submitScore(event)">
                   <div class="form-grid">
+                    <div class="field full">
+                      <label for="f-counterparty_name">Counterparty Name</label>
+                      <input id="f-counterparty_name" name="counterparty_name" value="Beacon Retail Group" required />
+                    </div>
+
                     <div class="field">
-                      <label for="f-personal_status_sex">Personal Status</label>
-                      <select id="f-personal_status_sex" name="personal_status_sex">
-                        <option value="A91">Male: divorced/separated [A91]</option>
-                        <option value="A92">Female: divorced/married [A92]</option>
-                        <option value="A93" selected>Male: single [A93]</option>
-                        <option value="A94">Male: married/widowed [A94]</option>
+                      <label for="f-checking_status">Checking Account</label>
+                      <select id="f-checking_status" name="checking_status">
+                        <option value="A11">&lt; 0 DM (Overdrawn) [A11]</option>
+                        <option value="A12">0 to 200 DM [A12]</option>
+                        <option value="A13">&ge; 200 DM / Salary [A13]</option>
+                        <option value="A14">No Checking Account [A14]</option>
                       </select>
                     </div>
+
                     <div class="field">
-                      <label for="f-other_debtors">Co-Debtors / Guarantors</label>
-                      <select id="f-other_debtors" name="other_debtors">
-                        <option value="A101" selected>None [A101]</option>
-                        <option value="A102">Co-applicant [A102]</option>
-                        <option value="A103">Guarantor [A103]</option>
+                      <label for="f-duration_months">Duration (Months)</label>
+                      <input id="f-duration_months" name="duration_months" type="number" min="1" max="72" value="24" required />
+                    </div>
+
+                    <div class="field">
+                      <label for="f-credit_amount">Credit Amount (DM)</label>
+                      <input id="f-credit_amount" name="credit_amount" type="number" min="1" step="any" value="3500" required />
+                    </div>
+
+                    <div class="field">
+                      <label for="f-credit_history">Credit History</label>
+                      <select id="f-credit_history" name="credit_history">
+                        <option value="A30">No credits / all paid [A30]</option>
+                        <option value="A31">Bank credits paid duly [A31]</option>
+                        <option value="A32">Existing paid duly [A32]</option>
+                        <option value="A33">Past payment delay [A33]</option>
+                        <option value="A34">Critical account [A34]</option>
                       </select>
                     </div>
+
                     <div class="field">
-                      <label for="f-residence_since">Years at Residence (1-4)</label>
-                      <input id="f-residence_since" name="residence_since" type="number" min="1" max="4" value="2" required />
-                    </div>
-                    <div class="field">
-                      <label for="f-existing_credits">Existing Credits</label>
-                      <input id="f-existing_credits" name="existing_credits" type="number" min="1" value="1" required />
-                    </div>
-                    <div class="field">
-                      <label for="f-job">Occupation Tier</label>
-                      <select id="f-job" name="job">
-                        <option value="A171">Unskilled non-resident [A171]</option>
-                        <option value="A172">Unskilled resident [A172]</option>
-                        <option value="A173" selected>Skilled employee [A173]</option>
-                        <option value="A174">Management / self-employed [A174]</option>
+                      <label for="f-savings_status">Savings Balance</label>
+                      <select id="f-savings_status" name="savings_status">
+                        <option value="A61">&lt; 100 DM [A61]</option>
+                        <option value="A62">100 - 500 DM [A62]</option>
+                        <option value="A63">500 - 1000 DM [A63]</option>
+                        <option value="A64">&ge; 1000 DM [A64]</option>
+                        <option value="A65">Unknown / No savings [A65]</option>
                       </select>
                     </div>
+
                     <div class="field">
-                      <label for="f-num_dependents">Dependents</label>
-                      <input id="f-num_dependents" name="num_dependents" type="number" min="1" value="1" required />
-                    </div>
-                    <div class="field">
-                      <label for="f-telephone">Telephone</label>
-                      <select id="f-telephone" name="telephone">
-                        <option value="A191">None [A191]</option>
-                        <option value="A192" selected>Yes, registered [A192]</option>
+                      <label for="f-employment">Employment Tenure</label>
+                      <select id="f-employment" name="employment">
+                        <option value="A71">Unemployed [A71]</option>
+                        <option value="A72">&lt; 1 year [A72]</option>
+                        <option value="A73">1 - 4 years [A73]</option>
+                        <option value="A74">4 - 7 years [A74]</option>
+                        <option value="A75">&ge; 7 years [A75]</option>
                       </select>
                     </div>
+
                     <div class="field">
-                      <label for="f-foreign_worker">Foreign Worker</label>
-                      <select id="f-foreign_worker" name="foreign_worker">
-                        <option value="A201" selected>Yes [A201]</option>
-                        <option value="A202">No [A202]</option>
+                      <label for="f-purpose">Loan Purpose</label>
+                      <select id="f-purpose" name="purpose">
+                        <option value="A40">New car [A40]</option>
+                        <option value="A41">Used car [A41]</option>
+                        <option value="A42">Furniture [A42]</option>
+                        <option value="A43">Radio / TV [A43]</option>
+                        <option value="A46">Education [A46]</option>
+                        <option value="A49">Business [A49]</option>
+                      </select>
+                    </div>
+
+                    <div class="field">
+                      <label for="f-age_years">Applicant Age</label>
+                      <input id="f-age_years" name="age_years" type="number" min="18" max="100" value="35" required />
+                    </div>
+
+                    <div class="field">
+                      <label for="f-installment_rate">Installment Rate (1-4)</label>
+                      <input id="f-installment_rate" name="installment_rate" type="number" min="1" max="4" value="3" required />
+                    </div>
+
+                    <div class="field">
+                      <label for="f-housing">Housing Status</label>
+                      <select id="f-housing" name="housing">
+                        <option value="A151">Rent [A151]</option>
+                        <option value="A152">Own [A152]</option>
+                        <option value="A153">Free [A153]</option>
+                      </select>
+                    </div>
+
+                    <div class="field">
+                      <label for="f-property_magnitude">Collateral / Property</label>
+                      <select id="f-property_magnitude" name="property_magnitude">
+                        <option value="A121">Real estate [A121]</option>
+                        <option value="A122">Savings / Life ins. [A122]</option>
+                        <option value="A123">Car / Other [A123]</option>
+                        <option value="A124">No property [A124]</option>
+                      </select>
+                    </div>
+
+                    <div class="field">
+                      <label for="f-other_installment_plans">Other Installments</label>
+                      <select id="f-other_installment_plans" name="other_installment_plans">
+                        <option value="A141">Bank [A141]</option>
+                        <option value="A142">Stores [A142]</option>
+                        <option value="A143">None [A143]</option>
                       </select>
                     </div>
                   </div>
-                </details>
 
-                <div class="form-footer">
-                  <span class="section-desc">Policy bands: Low &lt; 25% &middot; Moderate 25-49.9% &middot; High &ge; 50%</span>
-                  <button type="submit" class="btn btn-primary" id="score-submit-btn">Score &amp; Explain</button>
+                  <details class="disclosure">
+                    <summary>Additional borrower attributes (8 secondary fields)</summary>
+                    <div class="form-grid">
+                      <div class="field">
+                        <label for="f-personal_status_sex">Personal Status</label>
+                        <select id="f-personal_status_sex" name="personal_status_sex">
+                          <option value="A91">Male: divorced/separated [A91]</option>
+                          <option value="A92">Female: divorced/married [A92]</option>
+                          <option value="A93" selected>Male: single [A93]</option>
+                          <option value="A94">Male: married/widowed [A94]</option>
+                        </select>
+                      </div>
+                      <div class="field">
+                        <label for="f-other_debtors">Co-Debtors / Guarantors</label>
+                        <select id="f-other_debtors" name="other_debtors">
+                          <option value="A101" selected>None [A101]</option>
+                          <option value="A102">Co-applicant [A102]</option>
+                          <option value="A103">Guarantor [A103]</option>
+                        </select>
+                      </div>
+                      <div class="field">
+                        <label for="f-residence_since">Years at Residence (1-4)</label>
+                        <input id="f-residence_since" name="residence_since" type="number" min="1" max="4" value="2" required />
+                      </div>
+                      <div class="field">
+                        <label for="f-existing_credits">Existing Credits</label>
+                        <input id="f-existing_credits" name="existing_credits" type="number" min="1" value="1" required />
+                      </div>
+                      <div class="field">
+                        <label for="f-job">Occupation Tier</label>
+                        <select id="f-job" name="job">
+                          <option value="A171">Unskilled non-resident [A171]</option>
+                          <option value="A172">Unskilled resident [A172]</option>
+                          <option value="A173" selected>Skilled employee [A173]</option>
+                          <option value="A174">Management / self-employed [A174]</option>
+                        </select>
+                      </div>
+                      <div class="field">
+                        <label for="f-num_dependents">Dependents</label>
+                        <input id="f-num_dependents" name="num_dependents" type="number" min="1" value="1" required />
+                      </div>
+                      <div class="field">
+                        <label for="f-telephone">Telephone</label>
+                        <select id="f-telephone" name="telephone">
+                          <option value="A191">None [A191]</option>
+                          <option value="A192" selected>Yes, registered [A192]</option>
+                        </select>
+                      </div>
+                      <div class="field">
+                        <label for="f-foreign_worker">Foreign Worker</label>
+                        <select id="f-foreign_worker" name="foreign_worker">
+                          <option value="A201" selected>Yes [A201]</option>
+                          <option value="A202">No [A202]</option>
+                        </select>
+                      </div>
+                    </div>
+                  </details>
+
+                  <div class="form-footer">
+                    <span class="section-desc">Policy bands: Low &lt; 25% &middot; Moderate 25-49.9% &middot; High &ge; 50%</span>
+                    <button type="submit" class="btn btn-primary" id="score-submit-btn">Score &amp; Explain</button>
+                  </div>
+                </form>
+              </div>
+
+              <div id="gmsc-form-panel" style="display:none;">
+                <div class="card-header">
+                  <div>
+                    <h2 class="section-title">Consumer Revolving Credit (150k LightGBM)</h2>
+                    <p class="section-desc">Submits to <span class="mono">POST /score/gmsc</span> &middot; Leave income or dependents blank to test live median + missingness imputation</p>
+                  </div>
                 </div>
-              </form>
+
+                <div class="presets">
+                  <button type="button" class="btn btn-sm" onclick="applyGmscPreset('low')">Preset: Prime Consumer</button>
+                  <button type="button" class="btn btn-sm" onclick="applyGmscPreset('moderate')">Preset: Missing Income + Moderate DTI</button>
+                  <button type="button" class="btn btn-sm" onclick="applyGmscPreset('high')">Preset: Delinquent High Utilization</button>
+                </div>
+
+                <form id="gmsc-score-form" onsubmit="submitGmscScore(event)">
+                  <div class="form-grid">
+                    <div class="field full">
+                      <label for="g-counterparty_name">Borrower / Account Name</label>
+                      <input id="g-counterparty_name" name="counterparty_name" value="Consumer Account #1042" required />
+                    </div>
+                    <div class="field">
+                      <label for="g-RevolvingUtilizationOfUnsecuredLines">Revolving Utilization (0-2+)</label>
+                      <input id="g-RevolvingUtilizationOfUnsecuredLines" name="RevolvingUtilizationOfUnsecuredLines" type="number" min="0" step="0.01" value="0.18" required />
+                    </div>
+                    <div class="field">
+                      <label for="g-age">Borrower Age (Years)</label>
+                      <input id="g-age" name="age" type="number" min="18" max="110" value="44" required />
+                    </div>
+                    <div class="field">
+                      <label for="g-DebtRatio">Debt-to-Income Ratio</label>
+                      <input id="g-DebtRatio" name="DebtRatio" type="number" min="0" step="0.01" value="0.34" required />
+                    </div>
+                    <div class="field">
+                      <label for="g-MonthlyIncome">Monthly Income ($, Optional)</label>
+                      <input id="g-MonthlyIncome" name="MonthlyIncome" type="number" min="0" step="any" value="5800" placeholder="Leave blank if unreported" />
+                    </div>
+                    <div class="field">
+                      <label for="g-NumberOfTime30-59DaysPastDueNotWorse">30-59 Days Past Due Count</label>
+                      <input id="g-NumberOfTime30-59DaysPastDueNotWorse" name="NumberOfTime30-59DaysPastDueNotWorse" type="number" min="0" max="98" value="0" required />
+                    </div>
+                    <div class="field">
+                      <label for="g-NumberOfTime60-89DaysPastDueNotWorse">60-89 Days Past Due Count</label>
+                      <input id="g-NumberOfTime60-89DaysPastDueNotWorse" name="NumberOfTime60-89DaysPastDueNotWorse" type="number" min="0" max="98" value="0" required />
+                    </div>
+                    <div class="field">
+                      <label for="g-NumberOfTimes90DaysLate">90+ Days Late Count</label>
+                      <input id="g-NumberOfTimes90DaysLate" name="NumberOfTimes90DaysLate" type="number" min="0" max="98" value="0" required />
+                    </div>
+                    <div class="field">
+                      <label for="g-NumberOfOpenCreditLinesAndLoans">Open Credit Lines</label>
+                      <input id="g-NumberOfOpenCreditLinesAndLoans" name="NumberOfOpenCreditLinesAndLoans" type="number" min="0" max="100" value="7" required />
+                    </div>
+                    <div class="field">
+                      <label for="g-NumberRealEstateLoansOrLines">Real Estate Loans</label>
+                      <input id="g-NumberRealEstateLoansOrLines" name="NumberRealEstateLoansOrLines" type="number" min="0" max="60" value="1" required />
+                    </div>
+                    <div class="field">
+                      <label for="g-NumberOfDependents">Dependents (Optional)</label>
+                      <input id="g-NumberOfDependents" name="NumberOfDependents" type="number" min="0" max="30" value="1" placeholder="Leave blank if unknown" />
+                    </div>
+                  </div>
+
+                  <div class="form-footer">
+                    <span class="section-desc">Calibrated LightGBM (AUC 0.8698 on 150k loans)</span>
+                    <button type="submit" class="btn btn-primary" id="gmsc-submit-btn">Score Consumer Profile</button>
+                  </div>
+                </form>
+              </div>
             </div>
 
             <div class="card">
               <div class="card-header">
                 <div>
-                  <h2 class="section-title">Risk Assessment &amp; Local Drivers</h2>
-                  <p class="section-desc">Probability delta (&Delta;P) relative to UCI training population baseline</p>
+                  <h2 class="section-title">Risk Assessment, Policy Decision &amp; Drivers</h2>
+                  <p class="section-desc">Probability delta (&Delta;P) vs training baseline &amp; automated underwriting policy</p>
                 </div>
-                <span id="explain-score-id" class="tag">No score yet</span>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <button type="button" id="download-memo-btn" class="btn btn-sm" style="display:none;" onclick="downloadCreditMemo()">Export Credit Memo</button>
+                  <span id="explain-score-id" class="tag">No score yet</span>
+                </div>
               </div>
               <div id="explanation-panel">
-                <div class="empty-state">Submit an application on the left to inspect its calibrated default probability and per-feature risk drivers.</div>
+                <div class="empty-state">Submit an application on the left to inspect its calibrated default probability, policy recommendation, and per-feature drivers.</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="batch-score-workspace" style="display:none;">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="section-title">Vectorized CSV Batch Scoring</h2>
+                  <p class="section-desc">Upload or paste a CSV (up to 500 rows) to run bulk inference in one transaction via <span class="mono">POST /score/batch-csv</span></p>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                  <select id="batch-dataset-select" style="width:auto;" onchange="loadSampleBatchCsv()">
+                    <option value="german">Commercial (UCI 20-Feature)</option>
+                    <option value="gmsc">Consumer 150k (GMSC 10-Feature)</option>
+                  </select>
+                  <button type="button" class="btn btn-sm" onclick="loadSampleBatchCsv()">Load Sample CSV</button>
+                  <label class="btn btn-sm" style="margin:0; cursor:pointer;">
+                    Choose .csv File
+                    <input id="batch-file-input" type="file" accept=".csv,text/csv" style="display:none;" onchange="handleBatchFileUpload(event)" />
+                  </label>
+                </div>
+              </div>
+              <textarea id="batch-csv-textarea" class="csv-input" placeholder="Paste CSV header and rows here, or click 'Load Sample CSV'..."></textarea>
+              <div class="form-footer">
+                <span class="section-desc" id="batch-status-meta">Supports partial-row validation errors without halting valid applications.</span>
+                <div style="display:flex; gap:8px;">
+                  <button type="button" id="batch-download-btn" class="btn btn-sm" style="display:none;" onclick="downloadBatchCsv()">Download Scored CSV</button>
+                  <button type="button" id="batch-run-btn" class="btn btn-primary" onclick="submitBatchCsv()">Run Batch Scoring</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="batch-results-card" class="card" style="display:none;">
+              <div class="card-header">
+                <div>
+                  <h2 class="section-title">Batch Results</h2>
+                  <p class="section-desc" id="batch-summary-line">-</p>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Score ID</th>
+                      <th>Counterparty</th>
+                      <th class="align-right">Default PD</th>
+                      <th>Band</th>
+                      <th>Policy Decision</th>
+                      <th>Model</th>
+                    </tr>
+                  </thead>
+                  <tbody id="batch-results-tbody"></tbody>
+                </table>
               </div>
             </div>
           </div>
         </section>
 
-        <!-- PAGE 5: MODEL GOVERNANCE -->
+        <!-- PAGE 5: CUSTOM MODELS & API -->
+        <section id="page-custom" class="page-view">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Custom Risk Models (BYO-Data) &amp; API Kit</h1>
+              <p class="page-subtitle">Upload your own historical CSV to train a calibrated model, auto-generate an underwriting UI, and copy runnable API snippets.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="section-title">1. No-Code Custom Model Trainer (Bring Your Own CSV)</h2>
+                <p class="section-desc">Benchmarks Logistic Regression, Random Forest, and LightGBM with sigmoid calibration via <span class="mono">POST /models/train-csv</span></p>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm" onclick="loadSampleB2BCsv()">Load B2B Trade-Credit Sample (150 Accounts)</button>
+                <label class="btn btn-sm" style="margin:0; cursor:pointer;">
+                  Upload .csv File
+                  <input id="custom-file-input" type="file" accept=".csv,text/csv" style="display:none;" onchange="handleCustomCsvUpload(event)" />
+                </label>
+              </div>
+            </div>
+
+            <div class="form-grid" style="margin-bottom: 12px;">
+              <div class="field">
+                <label for="custom-model-name">Model Name</label>
+                <input id="custom-model-name" value="B2B Trade Credit Risk Model" required />
+              </div>
+              <div class="field">
+                <label for="custom-target-col">Binary Target Column (0/1 or yes/no)</label>
+                <input id="custom-target-col" value="defaulted" required />
+              </div>
+            </div>
+            <textarea id="custom-csv-textarea" class="csv-input" placeholder="Click 'Load B2B Trade-Credit Sample' or paste your own CSV with header row and binary target column..."></textarea>
+            <div class="form-footer">
+              <span class="section-desc">ID columns (`counterparty_name`, `customer_id`, `id`) are preserved for tracking and excluded from training features automatically.</span>
+              <button type="button" class="btn btn-primary" id="custom-train-btn" onclick="trainCustomModel()">Train &amp; Deploy Model</button>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="section-title">2. Deployed Custom Models</h2>
+                  <p class="section-desc">Select a trained model to score applications live or inspect validation metrics</p>
+                </div>
+              </div>
+              <div id="custom-models-list">
+                <div class="empty-state">No custom models trained yet. Load the B2B Trade-Credit sample above and click Train &amp; Deploy Model.</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="section-title">Auto-Generated Scoring Studio</h2>
+                  <p class="section-desc" id="custom-scorer-subtitle">Select a custom model on the left to generate its live form and local driver explanations</p>
+                </div>
+                <span id="custom-score-badge" class="tag">Idle</span>
+              </div>
+              <div id="custom-scorer-panel">
+                <div class="empty-state">Train or select a custom model to score individual accounts dynamically.</div>
+              </div>
+              <div id="custom-score-result" style="margin-top:14px;"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="section-title">Batch Score Unseen Accounts (Custom Model CSV)</h2>
+                <p class="section-desc">Run bulk inference on unseen customer rows against the selected custom model via <span class="mono">POST /models/{slug}/score-csv</span></p>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm" onclick="loadCustomBatchFromTraining()">Prefill Sample Rows</button>
+                <button type="button" id="custom-batch-dl-btn" class="btn btn-sm" style="display:none;" onclick="downloadCustomBatchCsv()">Download Scored CSV</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="submitCustomBatchCsv()">Score Batch CSV</button>
+              </div>
+            </div>
+            <textarea id="custom-batch-textarea" class="csv-input" style="min-height:115px;" placeholder="Click 'Prefill Sample Rows' or paste unseen CSV rows matching your custom model columns..."></textarea>
+            <div id="custom-batch-summary" class="section-desc" style="margin-top:10px;"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="section-title">3. Developer API &amp; Webhook Integration Kit</h2>
+                <p class="section-desc">Ready-to-run snippets targeting your live endpoints</p>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <select id="snippet-target-select" style="width:auto;" onchange="renderApiSnippet()">
+                  <option value="german">Commercial SME (/score)</option>
+                  <option value="gmsc">Consumer 150k (/score/gmsc)</option>
+                </select>
+                <div class="segmented">
+                  <button type="button" class="active" data-lang="curl" onclick="setSnippetLang('curl', this)">cURL</button>
+                  <button type="button" data-lang="python" onclick="setSnippetLang('python', this)">Python</button>
+                  <button type="button" data-lang="csharp" onclick="setSnippetLang('csharp', this)">C# (.NET 8)</button>
+                </div>
+                <button type="button" class="btn btn-sm" onclick="copyApiSnippet()">Copy</button>
+              </div>
+            </div>
+            <pre id="api-snippet-box" class="mono" style="margin:0; padding:14px; background:var(--surface-subtle); border:1px solid var(--border); border-radius:var(--radius-md); overflow-x:auto; font-size:12px; line-height:1.5;"></pre>
+          </div>
+        </section>
+
+        <!-- PAGE 6: MODEL GOVERNANCE -->
         <section id="page-model" class="page-view">
           <div class="page-header">
             <div>
@@ -1339,7 +1872,7 @@
   </div>
 
   <script>
-    const PAGES = ["overview", "alerts", "portfolio", "underwriting", "model"];
+    const PAGES = ["overview", "alerts", "portfolio", "underwriting", "custom", "model"];
 
     const PRESETS = {
       low: {
@@ -1389,17 +1922,87 @@
       },
     };
 
+    const GMSC_PRESETS = {
+      low: {
+        counterparty_name: "Prime Consumer #101",
+        RevolvingUtilizationOfUnsecuredLines: 0.09,
+        age: 48,
+        DebtRatio: 0.24,
+        MonthlyIncome: 7500,
+        "NumberOfTime30-59DaysPastDueNotWorse": 0,
+        "NumberOfTime60-89DaysPastDueNotWorse": 0,
+        NumberOfTimes90DaysLate: 0,
+        NumberOfOpenCreditLinesAndLoans: 8,
+        NumberRealEstateLoansOrLines: 1,
+        NumberOfDependents: 1,
+      },
+      moderate: {
+        counterparty_name: "Missing Income Consumer #204",
+        RevolvingUtilizationOfUnsecuredLines: 0.62,
+        age: 34,
+        DebtRatio: 0.58,
+        MonthlyIncome: "",
+        "NumberOfTime30-59DaysPastDueNotWorse": 1,
+        "NumberOfTime60-89DaysPastDueNotWorse": 0,
+        NumberOfTimes90DaysLate: 0,
+        NumberOfOpenCreditLinesAndLoans: 10,
+        NumberRealEstateLoansOrLines: 1,
+        NumberOfDependents: "",
+      },
+      high: {
+        counterparty_name: "Delinquent Revolving #309",
+        RevolvingUtilizationOfUnsecuredLines: 1.08,
+        age: 26,
+        DebtRatio: 0.89,
+        MonthlyIncome: 2900,
+        "NumberOfTime30-59DaysPastDueNotWorse": 3,
+        "NumberOfTime60-89DaysPastDueNotWorse": 2,
+        NumberOfTimes90DaysLate: 2,
+        NumberOfOpenCreditLinesAndLoans: 12,
+        NumberRealEstateLoansOrLines: 0,
+        NumberOfDependents: 2,
+      },
+    };
+
+    const SAMPLE_CSV = {
+      german: [
+        "counterparty_name,checking_status,duration_months,credit_history,purpose,credit_amount,savings_status,employment,installment_rate,personal_status_sex,other_debtors,residence_since,property_magnitude,age_years,other_installment_plans,housing,existing_credits,job,num_dependents,telephone,foreign_worker",
+        "Apex Manufacturing Ltd,A14,12,A32,A40,1800,A65,A75,2,A93,A101,4,A121,44,A143,A152,2,A173,1,A192,A201",
+        "Beacon Retail Group,A11,24,A34,A43,3500,A61,A73,3,A93,A101,2,A121,35,A143,A152,1,A173,1,A192,A201",
+        "Frontier Tech Solutions,A11,48,A30,A49,9500,A61,A72,4,A93,A101,1,A124,24,A141,A151,2,A172,2,A191,A201",
+      ].join("\n"),
+      gmsc: [
+        "counterparty_name,RevolvingUtilizationOfUnsecuredLines,age,NumberOfTime30-59DaysPastDueNotWorse,DebtRatio,MonthlyIncome,NumberOfOpenCreditLinesAndLoans,NumberOfTimes90DaysLate,NumberRealEstateLoansOrLines,NumberOfTime60-89DaysPastDueNotWorse,NumberOfDependents",
+        "Prime Consumer #101,0.09,48,0,0.24,7500,8,0,1,0,1",
+        "Missing Income Borrower,0.64,33,1,0.55,,9,0,1,0,",
+        "High Risk Borrower,1.08,26,3,0.92,2800,12,2,0,2,2",
+      ].join("\n"),
+    };
+
     const state = {
       counterparties: [],
       rankings: [],
-      summary: { total_counterparties: 0, summary: [] },
+      summary: { total_counterparties: 0, summary: [], total_exposure: 0, total_limit: 0, total_expected_loss: 0, exposure_weighted_pd: null },
       alerts: { count: 0, alerts: [] },
+      auditLog: [],
+      driftDataset: "german",
+      driftReport: null,
+      policy: { moderate_pd_threshold: 0.25, high_pd_threshold: 0.50, lgd: 0.45, webhook_url: "" },
+      customModels: [],
+      selectedCustomSlug: null,
+      lastCustomBatchCsv: "",
+      dispatches: [],
+      snippetLang: "curl",
       modelInfo: { available: false },
       health: { status: "unknown" },
       alertFilter: "all",
       portfolioFilter: "all",
       portfolioSort: { key: "risk_rank", dir: "asc" },
       selectedCounterpartyId: null,
+      scoringMode: "german",
+      lastCreditMemo: null,
+      lastBatchCsvOutput: "",
+      apiKey: sessionStorage.getItem("cr_api_key") || "",
     };
 
     function escapeHtml(text) {
@@ -1419,6 +2022,18 @@
     function fmtPct(v, digits = 2) {
       if (v === null || v === undefined) return "-";
       return `${(Number(v) * 100).toFixed(digits)}%`;
+    }
+
+    function saveApiKey(val) {
+      state.apiKey = (val || "").trim();
+      sessionStorage.setItem("cr_api_key", state.apiKey);
+    }
+
+    function decisionTag(decision) {
+      const d = String(decision || "review").toLowerCase();
+      if (d === "approve") return `<span class="tag low">Approve</span>`;
+      if (d === "decline") return `<span class="tag high">Decline</span>`;
+      return `<span class="tag moderate">Manual Review</span>`;
     }
 
     function showBanner(msg, type = "ok") {
@@ -1451,6 +2066,19 @@
       document.getElementById("sidebar").classList.toggle("open");
     }
 
+    function setScoringMode(mode, btn) {
+      state.scoringMode = mode;
+      document.querySelectorAll("[data-score-mode]").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      document.getElementById("single-score-workspace").style.display = mode === "batch" ? "none" : "grid";
+      document.getElementById("batch-score-workspace").style.display = mode === "batch" ? "block" : "none";
+      document.getElementById("german-form-panel").style.display = mode === "german" ? "block" : "none";
+      document.getElementById("gmsc-form-panel").style.display = mode === "gmsc" ? "block" : "none";
+      if (mode === "batch" && !document.getElementById("batch-csv-textarea").value.trim()) {
+        loadSampleBatchCsv();
+      }
+    }
+
     function applyPreset(name) {
       const p = PRESETS[name];
       if (!p) return;
@@ -1460,8 +2088,19 @@
       }
     }
 
-    async function fetchJson(url, options) {
-      const res = await fetch(url, options);
+    function applyGmscPreset(name) {
+      const p = GMSC_PRESETS[name];
+      if (!p) return;
+      for (const [k, v] of Object.entries(p)) {
+        const input = document.getElementById(`g-${k}`);
+        if (input) input.value = v;
+      }
+    }
+
+    async function fetchJson(url, options = {}) {
+      const headers = { ...(options.headers || {}) };
+      if (state.apiKey) headers["X-API-Key"] = state.apiKey;
+      const res = await fetch(url, { ...options, headers });
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.detail ? JSON.stringify(data.detail) : `HTTP ${res.status}`);
@@ -1471,13 +2110,18 @@
 
     async function refreshAll() {
       try {
-        const [health, modelInfo, cpResp, rankingResp, summaryResp, alertsResp] = await Promise.all([
+        const [health, modelInfo, cpResp, rankingResp, summaryResp, alertsResp, auditResp, driftResp, policyResp, customResp, dispatchResp] = await Promise.all([
           fetchJson("/health"),
           fetchJson("/model-info"),
           fetchJson("/counterparties"),
           fetchJson("/reports/risk-ranking"),
           fetchJson("/reports/portfolio-summary"),
           fetchJson("/alerts"),
+          fetchJson("/audit-log?limit=25"),
+          fetchJson(`/monitoring/drift?dataset=${encodeURIComponent(state.driftDataset)}`),
+          fetchJson("/policy"),
+          fetchJson("/models"),
+          fetchJson("/alerts/dispatches?limit=10"),
         ]);
 
         state.health = health;
@@ -1486,6 +2130,16 @@
         state.rankings = rankingResp.rankings || [];
         state.summary = summaryResp;
         state.alerts = alertsResp;
+        state.auditLog = auditResp.entries || [];
+        state.driftReport = driftResp;
+        state.policy = policyResp || state.policy;
+        state.customModels = customResp.models || [];
+        state.dispatches = dispatchResp.dispatches || [];
+        if (state.customModels.length > 0 && (!state.selectedCustomSlug || !state.customModels.some(m => m.slug === state.selectedCustomSlug))) {
+          state.selectedCustomSlug = state.customModels[0].slug;
+        } else if (state.customModels.length === 0) {
+          state.selectedCustomSlug = null;
+        }
 
         renderAll();
       } catch (err) {
@@ -1497,8 +2151,12 @@
       renderSidebarStatus();
       renderOverview();
       renderCounterpartySelector();
+      renderPolicyPanel();
       renderAlertsTable();
+      renderDispatchHistory();
+      renderAuditTable();
       renderPortfolioTable();
+      renderCustomModelsStudio();
       renderModelGovernance();
     }
 
@@ -1507,10 +2165,17 @@
       const text = document.getElementById("health-text");
       if (state.health.status === "ready") {
         dot.className = "status-dot ready";
-        text.textContent = "API Ready";
+        text.textContent = state.modelInfo.gmsc_ready ? "API Ready (2 Models)" : "API Ready";
       } else {
         dot.className = "status-dot warn";
         text.textContent = "Model Not Trained";
+      }
+
+      const keyBox = document.getElementById("api-key-box");
+      if (keyBox) {
+        keyBox.style.display = state.modelInfo.auth_enabled ? "block" : "none";
+        const inp = document.getElementById("api-key-input");
+        if (inp && inp.value !== state.apiKey) inp.value = state.apiKey;
       }
 
       const modelText = document.getElementById("sidebar-model-text");
@@ -1523,6 +2188,8 @@
 
       document.getElementById("nav-alerts-count").textContent = state.alerts.count ?? 0;
       document.getElementById("nav-portfolio-count").textContent = state.counterparties.length;
+      const customNavCount = document.getElementById("nav-custom-count");
+      if (customNavCount) customNavCount.textContent = state.customModels.length;
     }
 
     function renderOverview() {
@@ -1533,23 +2200,22 @@
       document.getElementById("kpi-alerts").textContent = state.alerts.count ?? 0;
 
       const highRow = (state.summary.summary || []).find(s => s.risk_band === "high");
-      document.getElementById("kpi-high-risk").textContent = highRow ? highRow.count : 0;
+      document.getElementById("kpi-high-risk-sub").textContent = `${highRow ? highRow.count : 0} high-risk counterparties`;
 
-      if (scoredTotal > 0) {
-        const avgPd = (state.summary.summary || []).reduce(
-          (acc, s) => acc + Number(s.count) * Number(s.average_probability), 0
-        ) / scoredTotal;
-        document.getElementById("kpi-avg-pd").textContent = fmtPct(avgPd, 1);
-      } else {
-        document.getElementById("kpi-avg-pd").textContent = "-";
-      }
+      const totalExp = state.summary.total_exposure ?? 0;
+      const totalLim = state.summary.total_limit ?? 0;
+      document.getElementById("kpi-exposure").textContent = fmtMoney(totalExp);
+      const utilPct = totalLim > 0 ? ((totalExp / totalLim) * 100).toFixed(1) + "%" : "-";
+      document.getElementById("kpi-limit-sub").textContent = `${utilPct} of ${fmtMoney(totalLim)} limits`;
 
-      if (state.modelInfo.available && state.modelInfo.metrics) {
-        document.getElementById("kpi-model-sub").textContent =
-          `ROC-AUC ${state.modelInfo.metrics.test_roc_auc} · Brier ${state.modelInfo.metrics.test_brier_score}`;
-      }
+      document.getElementById("kpi-expected-loss").textContent = fmtMoney(state.summary.total_expected_loss ?? 0);
+      const weightedPd = state.summary.exposure_weighted_pd;
+      const lgdLabel = `${Math.round(Number(state.summary.lgd_assumption ?? state.policy.lgd ?? 0.45) * 100)}% LGD`;
+      document.getElementById("kpi-avg-pd-sub").textContent =
+        weightedPd !== null && weightedPd !== undefined
+          ? `${lgdLabel} · Weighted PD ${fmtPct(weightedPd, 1)}`
+          : `${lgdLabel} · Score portfolio to compute`;
 
-      // Risk distribution bars
       const sumPanel = document.getElementById("overview-summary-panel");
       if (scoredTotal === 0) {
         sumPanel.innerHTML = `<div class="empty-state">No scored counterparties yet. Run Score &amp; Explain to populate risk distribution.</div>`;
@@ -1570,7 +2236,6 @@
         }).join("");
       }
 
-      // Priority alerts snapshot (top 4)
       const alertsPanel = document.getElementById("overview-alerts-panel");
       const topAlerts = (state.alerts.alerts || []).slice(0, 4);
       if (topAlerts.length === 0) {
@@ -1585,7 +2250,7 @@
               ? `<span class="tag high">High Risk</span>`
               : `<span class="tag breach">Limit Breach</span>`;
           const meta = a.limit_amount !== null && a.limit_amount !== undefined
-            ? `${fmtMoney(a.current_exposure)} / ${fmtMoney(a.limit_amount)}`
+            ? `${fmtMoney(a.current_exposure)} / ${fmtMoney(a.limit_amount)} · EL ${fmtMoney(a.expected_loss)}`
             : (a.default_probability !== null ? `PD ${fmtPct(a.default_probability)}` : "No limit");
           return `
             <div class="detail-kv">
@@ -1599,17 +2264,17 @@
         }).join("");
       }
 
-      // Highest risk counterparties table (top 5)
       const tbody = document.getElementById("overview-ranking-tbody");
       const topRanked = state.rankings.slice(0, 5);
       if (topRanked.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="muted" style="text-align:center; padding: 20px;">No scored counterparties yet.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="muted" style="text-align:center; padding: 20px;">No scored counterparties yet.</td></tr>`;
         return;
       }
       const cpMap = new Map(state.counterparties.map(c => [c.counterparty_id, c]));
       tbody.innerHTML = topRanked.map(r => {
         const cp = cpMap.get(r.counterparty_id);
         const expLimit = cp && cp.limit_amount !== null ? `${fmtMoney(cp.current_exposure)} / ${fmtMoney(cp.limit_amount)}` : "-";
+        const elStr = cp && cp.expected_loss !== null ? fmtMoney(cp.expected_loss) : "-";
         return `
           <tr class="selectable" onclick="openCounterpartyInPortfolio(${r.counterparty_id})">
             <td class="mono">#${r.risk_rank}</td>
@@ -1617,6 +2282,7 @@
             <td class="align-right tabular">${fmtPct(r.default_probability)}</td>
             <td><span class="tag ${escapeHtml(r.risk_band)}">${escapeHtml(r.risk_band)}</span></td>
             <td class="align-right tabular">${expLimit}</td>
+            <td class="align-right tabular">${elStr}</td>
           </tr>
         `;
       }).join("");
@@ -1639,16 +2305,19 @@
       const cp = state.counterparties.find(c => c.counterparty_id === id);
       const meta = document.getElementById("stress-meta");
       const input = document.getElementById("stress-exposure");
+      const limitInput = document.getElementById("stress-limit");
       if (!cp) {
         meta.textContent = "";
         return;
       }
       input.value = cp.current_exposure ?? 0;
+      limitInput.value = cp.limit_amount !== null && cp.limit_amount !== undefined ? cp.limit_amount : "";
       if (cp.limit_amount !== null && cp.limit_amount !== undefined) {
         const util = cp.limit_amount > 0 ? ((cp.current_exposure / cp.limit_amount) * 100).toFixed(1) : "0.0";
-        meta.textContent = `Credit Limit: ${fmtMoney(cp.limit_amount)} · Utilization: ${util}%${cp.over_limit ? " · OVER LIMIT" : ""}`;
+        const elText = cp.expected_loss !== null && cp.expected_loss !== undefined ? ` · Expected Loss: ${fmtMoney(cp.expected_loss)}` : "";
+        meta.textContent = `Credit Limit: ${fmtMoney(cp.limit_amount)} · Utilization: ${util}%${elText}${cp.over_limit ? " · OVER LIMIT" : ""}`;
       } else {
-        meta.textContent = "No credit limit configured yet (updating will create default limit $150,000).";
+        meta.textContent = "No credit limit configured yet (enter limit or leave blank to create $150,000 default).";
       }
     }
 
@@ -1656,25 +2325,39 @@
       const id = Number(document.getElementById("stress-counterparty").value);
       const cp = state.counterparties.find(c => c.counterparty_id === id);
       const exposure = Number(document.getElementById("stress-exposure").value);
+      const limitRaw = document.getElementById("stress-limit").value.trim();
+      const note = document.getElementById("stress-note").value.trim();
       if (!cp || Number.isNaN(exposure) || exposure < 0) {
         showBanner("Enter a valid non-negative exposure amount.", "error");
         return;
       }
       const payload = { current_exposure: exposure };
-      if (cp.limit_amount === null || cp.limit_amount === undefined) {
+      if (limitRaw !== "") {
+        const parsedLimit = Number(limitRaw);
+        if (Number.isNaN(parsedLimit) || parsedLimit < 0) {
+          showBanner("Credit limit must be non-negative.", "error");
+          return;
+        }
+        payload.limit_amount = parsedLimit;
+      } else if (cp.limit_amount === null || cp.limit_amount === undefined) {
         payload.limit_amount = 150000;
       }
+      if (note) payload.note = note;
       try {
         const res = await fetchJson(`/counterparties/${id}/exposure`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
+        document.getElementById("stress-note").value = "";
         showBanner(
-          `Updated ${res.counterparty_name} exposure to ${fmtMoney(res.current_exposure)} (over_limit=${res.over_limit}).`,
+          `Updated ${res.counterparty_name}: exposure ${fmtMoney(res.current_exposure)} / limit ${fmtMoney(res.limit_amount)} (over_limit=${res.over_limit}).`,
           "ok"
         );
         await refreshAll();
+        if (state.selectedCounterpartyId === id) {
+          selectPortfolioCounterparty(id);
+        }
       } catch (err) {
         showBanner(`Failed to update exposure: ${err.message}`, "error");
       }
@@ -1699,7 +2382,7 @@
       document.getElementById("alerts-count-label").textContent = `${filtered.length} of ${state.alerts.count ?? 0} alerts`;
       const tbody = document.getElementById("alerts-tbody");
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="muted" style="text-align:center; padding: 24px;">No matching active alerts.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="muted" style="text-align:center; padding: 24px;">No matching active alerts.</td></tr>`;
         return;
       }
 
@@ -1708,16 +2391,39 @@
         if (a.reason.includes("high_risk")) triggers.push(`<span class="tag high">High Risk</span>`);
         if (a.reason.includes("limit_breach")) triggers.push(`<span class="tag breach">Limit Breach</span>`);
         return `
-          <tr>
+          <tr class="selectable" onclick="openCounterpartyInPortfolio(${a.counterparty_id})">
             <td><strong>${escapeHtml(a.counterparty_name)}</strong></td>
             <td><div style="display:flex; gap:6px; flex-wrap:wrap;">${triggers.join("")}</div></td>
             <td class="align-right tabular">${fmtPct(a.default_probability)}</td>
             <td class="align-right tabular">${fmtMoney(a.current_exposure)}</td>
             <td class="align-right tabular">${fmtMoney(a.limit_amount)}</td>
+            <td class="align-right tabular">${fmtMoney(a.expected_loss)}</td>
             <td class="muted" style="font-size:12.5px;">${escapeHtml(a.reason)}</td>
           </tr>
         `;
       }).join("");
+    }
+
+    function renderAuditTable() {
+      const label = document.getElementById("audit-count-label");
+      const tbody = document.getElementById("audit-tbody");
+      if (!tbody) return;
+      const entries = state.auditLog || [];
+      if (label) label.textContent = `${entries.length} recent event${entries.length === 1 ? "" : "s"}`;
+      if (entries.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="muted" style="text-align:center; padding: 20px;">No limit or exposure modifications recorded yet.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = entries.map(e => `
+        <tr>
+          <td class="mono">${escapeHtml(e.created_at)}</td>
+          <td><strong>${escapeHtml(e.counterparty_name)}</strong></td>
+          <td class="mono">${escapeHtml(e.action)}</td>
+          <td class="align-right tabular">${fmtMoney(e.previous_exposure)} &rarr; ${fmtMoney(e.new_exposure)}</td>
+          <td class="align-right tabular">${fmtMoney(e.previous_limit)} &rarr; ${fmtMoney(e.new_limit)}</td>
+          <td class="muted">${escapeHtml(e.note || "-")}</td>
+        </tr>
+      `).join("");
     }
 
     function setPortfolioFilter(filter, btn) {
@@ -1731,7 +2437,10 @@
       if (state.portfolioSort.key === key) {
         state.portfolioSort.dir = state.portfolioSort.dir === "asc" ? "desc" : "asc";
       } else {
-        state.portfolioSort = { key, dir: key === "default_probability" || key === "utilization" ? "desc" : "asc" };
+        state.portfolioSort = {
+          key,
+          dir: ["default_probability", "utilization", "expected_loss"].includes(key) ? "desc" : "asc",
+        };
       }
       renderPortfolioTable();
     }
@@ -1767,7 +2476,7 @@
 
       const tbody = document.getElementById("portfolio-tbody");
       if (enriched.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="muted" style="text-align:center; padding: 24px;">No counterparties match current filter.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="muted" style="text-align:center; padding: 24px;">No counterparties match current filter.</td></tr>`;
         return;
       }
 
@@ -1784,6 +2493,7 @@
             <td class="align-right tabular">${fmtPct(c.default_probability)}</td>
             <td>${bandTag}</td>
             <td class="align-right tabular">${utilStr}${breachFlag}</td>
+            <td class="align-right tabular">${fmtMoney(c.expected_loss)}</td>
           </tr>
         `;
       }).join("");
@@ -1794,62 +2504,162 @@
       selectPortfolioCounterparty(id);
     }
 
-    async function selectPortfolioCounterparty(id) {
-      state.selectedCounterpartyId = id;
-      renderPortfolioTable();
-      const panel = document.getElementById("portfolio-detail-panel");
-      const cp = state.counterparties.find(c => c.counterparty_id === id);
-      if (!cp) return;
-
-      let latest = null;
-      if (cp.score_id !== null) {
-        try {
-          latest = await fetchJson(`/counterparties/${id}/latest-score`);
-        } catch (_) {
-          latest = null;
-        }
-      }
-
-      const util = cp.limit_amount && cp.limit_amount > 0
-        ? `${((cp.current_exposure / cp.limit_amount) * 100).toFixed(1)}%`
-        : "-";
-
-      panel.innerHTML = `
-        <div style="margin-bottom: 12px;">
-          <div style="font-size:16px; font-weight:600;">${escapeHtml(cp.counterparty_name)}</div>
-          <div class="muted mono">Counterparty #${cp.counterparty_id}</div>
-        </div>
-        <div class="detail-kv"><span class="muted">Latest PD</span><strong class="tabular">${fmtPct(latest ? latest.default_probability : cp.default_probability)}</strong></div>
-        <div class="detail-kv"><span class="muted">Risk Band</span><span>${cp.risk_band ? `<span class="tag ${escapeHtml(cp.risk_band)}">${escapeHtml(cp.risk_band)}</span>` : "Unscored"}</span></div>
-        <div class="detail-kv"><span class="muted">Scored At</span><span class="mono">${escapeHtml(latest ? latest.scored_at : (cp.scored_at || "-"))}</span></div>
-        <div class="detail-kv"><span class="muted">Current Exposure</span><span class="tabular">${fmtMoney(cp.current_exposure)}</span></div>
-        <div class="detail-kv"><span class="muted">Credit Limit</span><span class="tabular">${fmtMoney(cp.limit_amount)}</span></div>
-        <div class="detail-kv"><span class="muted">Utilization</span><span class="tabular">${util}${cp.over_limit ? " (Over Limit)" : ""}</span></div>
-        <div style="display:flex; gap:8px; margin-top:14px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-primary btn-sm" onclick="prefillScoreForCounterparty('${escapeHtml(cp.counterparty_name)}')">Re-score Application</button>
-          <button type="button" class="btn btn-sm" onclick="jumpToExposureStress(${cp.counterparty_id})">Adjust Exposure</button>
+    function renderHistorySparkline(history) {
+      if (!history || history.length < 2) return "";
+      const pts = [...history].slice(0, 12).reverse();
+      const w = 320;
+      const h = 76;
+      const padX = 10;
+      const padY = 10;
+      const coords = pts.map((p, idx) => {
+        const x = padX + (idx / Math.max(pts.length - 1, 1)) * (w - 2 * padX);
+        const y = h - padY - Math.max(0, Math.min(1, Number(p.default_probability))) * (h - 2 * padY);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+      const thresholdY = (h - padY - 0.5 * (h - 2 * padY)).toFixed(1);
+      return `
+        <div style="margin-top:12px;">
+          <div class="muted" style="font-size:11.5px; margin-bottom:4px;">PD Trajectory (${pts.length} most recent scores, dashed line = 50% high-risk threshold)</div>
+          <svg class="svg-chart" viewBox="0 0 ${w} ${h}" style="border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface-subtle);">
+            <line x1="${padX}" y1="${thresholdY}" x2="${w - padX}" y2="${thresholdY}" stroke="#DC2626" stroke-width="1" stroke-dasharray="3,3" opacity="0.55" />
+            <polyline fill="none" stroke="#2563EB" stroke-width="2" points="${coords}" />
+          </svg>
         </div>
       `;
     }
 
+    async function selectPortfolioCounterparty(id) {
+      state.selectedCounterpartyId = id;
+      renderPortfolioTable();
+      const panel = document.getElementById("portfolio-detail-panel");
+      let detail = null;
+      try {
+        detail = await fetchJson(`/counterparties/${id}`);
+      } catch (err) {
+        panel.innerHTML = `<div class="empty-state">Unable to load details: ${escapeHtml(err.message)}</div>`;
+        return;
+      }
+
+      const latest = detail.latest_score;
+      const util = detail.limit_amount && detail.limit_amount > 0
+        ? `${((detail.current_exposure / detail.limit_amount) * 100).toFixed(1)}%`
+        : "-";
+
+      const historyRows = (detail.score_history || []).slice(0, 5).map(s => `
+        <div class="audit-item" style="display:flex; justify-content:space-between; gap:8px;">
+          <div>
+            <span class="mono">#${s.score_id}</span> &middot; <span class="muted">${escapeHtml(s.model_version)}</span>
+            <div class="muted mono" style="font-size:11px;">${escapeHtml(s.scored_at)}</div>
+          </div>
+          <div style="text-align:right;">
+            <strong class="tabular">${fmtPct(s.default_probability)}</strong> ${decisionTag(s.decision)}
+          </div>
+        </div>
+      `).join("") || `<div class="muted" style="font-size:12px; padding-top:6px;">No scores recorded yet.</div>`;
+
+      const auditRows = (detail.audit_log || []).slice(0, 4).map(a => `
+        <div class="audit-item">
+          <div style="display:flex; justify-content:space-between;">
+            <span class="mono">${escapeHtml(a.action)}</span>
+            <span class="muted mono" style="font-size:11px;">${escapeHtml(a.created_at)}</span>
+          </div>
+          <div class="tabular muted">Exp: ${fmtMoney(a.previous_exposure)} &rarr; ${fmtMoney(a.new_exposure)} · Lim: ${fmtMoney(a.previous_limit)} &rarr; ${fmtMoney(a.new_limit)}</div>
+          ${a.note ? `<div class="muted">${escapeHtml(a.note)}</div>` : ""}
+        </div>
+      `).join("") || `<div class="muted" style="font-size:12px; padding-top:6px;">No limit edits recorded yet.</div>`;
+
+      panel.innerHTML = `
+        <div style="margin-bottom: 10px;">
+          <div style="font-size:16px; font-weight:600;">${escapeHtml(detail.counterparty_name)}</div>
+          <div class="muted mono">Counterparty #${detail.counterparty_id}</div>
+        </div>
+        <div class="detail-kv"><span class="muted">Latest PD</span><strong class="tabular">${fmtPct(latest ? latest.default_probability : null)}</strong></div>
+        <div class="detail-kv"><span class="muted">Policy Decision</span><span>${latest ? decisionTag(latest.decision) : "Unscored"}</span></div>
+        <div class="detail-kv"><span class="muted">Model Version</span><span class="mono">${escapeHtml(latest ? latest.model_version : "-")}</span></div>
+        <div class="detail-kv"><span class="muted">Expected Loss (45% LGD)</span><strong class="tabular">${fmtMoney(detail.expected_loss)}</strong></div>
+        <div class="detail-kv"><span class="muted">Current Exposure</span><span class="tabular">${fmtMoney(detail.current_exposure)}</span></div>
+        <div class="detail-kv"><span class="muted">Credit Limit</span><span class="tabular">${fmtMoney(detail.limit_amount)}</span></div>
+        <div class="detail-kv"><span class="muted">Utilization</span><span class="tabular">${util}${detail.over_limit ? " (Over Limit)" : ""}</span></div>
+
+        ${renderHistorySparkline(detail.score_history)}
+
+        <div class="inline-limit-form">
+          <div class="field">
+            <label for="inline-exp-${detail.counterparty_id}">Exposure ($)</label>
+            <input id="inline-exp-${detail.counterparty_id}" type="number" min="0" step="any" value="${detail.current_exposure ?? 0}" />
+          </div>
+          <div class="field">
+            <label for="inline-lim-${detail.counterparty_id}">Limit ($)</label>
+            <input id="inline-lim-${detail.counterparty_id}" type="number" min="0" step="any" value="${detail.limit_amount ?? 150000}" />
+          </div>
+          <div class="field full">
+            <input id="inline-note-${detail.counterparty_id}" type="text" placeholder="Optional credit committee / audit note..." />
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="saveInlineLimit(${detail.counterparty_id})">Save Limit &amp; Exposure</button>
+          <button type="button" class="btn btn-sm" onclick="prefillScoreForCounterparty('${escapeHtml(detail.counterparty_name)}')">Re-score Entity</button>
+        </div>
+
+        <div style="margin-top:14px;">
+          <div class="nav-group-label" style="padding:0; margin-bottom:4px;">Recent Score History</div>
+          ${historyRows}
+        </div>
+        <div style="margin-top:14px;">
+          <div class="nav-group-label" style="padding:0; margin-bottom:4px;">Limit Audit Trail</div>
+          ${auditRows}
+        </div>
+      `;
+    }
+
+    async function saveInlineLimit(id) {
+      const exp = Number(document.getElementById(`inline-exp-${id}`).value);
+      const lim = Number(document.getElementById(`inline-lim-${id}`).value);
+      const note = document.getElementById(`inline-note-${id}`).value.trim();
+      if (Number.isNaN(exp) || exp < 0 || Number.isNaN(lim) || lim < 0) {
+        showBanner("Exposure and limit must be non-negative.", "error");
+        return;
+      }
+      try {
+        const res = await fetchJson(`/counterparties/${id}/exposure`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ current_exposure: exp, limit_amount: lim, note }),
+        });
+        showBanner(`Saved limit for ${res.counterparty_name} (${fmtMoney(res.current_exposure)} / ${fmtMoney(res.limit_amount)}).`, "ok");
+        await refreshAll();
+        await selectPortfolioCounterparty(id);
+      } catch (err) {
+        showBanner(`Update failed: ${err.message}`, "error");
+      }
+    }
+
     function prefillScoreForCounterparty(name) {
       document.getElementById("f-counterparty_name").value = name;
+      document.getElementById("g-counterparty_name").value = name;
+      setScoringMode("german", document.querySelector('[data-score-mode="german"]'));
       navigateTo("underwriting");
     }
 
-    function jumpToExposureStress(id) {
-      navigateTo("alerts");
-      document.getElementById("stress-counterparty").value = String(id);
-      onStressCounterpartyChange();
+    function downloadCreditMemo() {
+      if (!state.lastCreditMemo) return;
+      const blob = new Blob([JSON.stringify(state.lastCreditMemo, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `credit_memo_score_${state.lastCreditMemo.score_id}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
     }
 
     function renderExplanation(scored) {
+      state.lastCreditMemo = scored;
+      document.getElementById("download-memo-btn").style.display = "inline-flex";
       document.getElementById("explain-score-id").textContent = `Score #${scored.score_id}`;
       const prob = Number(scored.default_probability);
       const pct = Math.max(0, Math.min(100, prob * 100));
       const bandClass = escapeHtml(scored.risk_band);
       const drivers = scored.top_drivers || [];
       const maxImpact = Math.max(...drivers.map(d => Math.abs(d.impact)), 0.05);
+      const reasons = scored.adverse_action_reasons || [];
 
       const driversHtml = drivers.length > 0
         ? drivers.map(d => {
@@ -1877,10 +2687,15 @@
         <div class="result-summary-box">
           <div class="result-top">
             <div>
-              <div class="muted" style="font-size:12px;">${escapeHtml(scored.counterparty_name)} &middot; Counterparty #${scored.counterparty_id}</div>
+              <div class="muted" style="font-size:12px;">
+                ${escapeHtml(scored.counterparty_name)} &middot; #${scored.counterparty_id} &middot; <span class="mono">${escapeHtml(scored.model_version || "")}</span>
+              </div>
               <div class="result-pd">${pct.toFixed(2)}%</div>
             </div>
-            <span class="tag ${bandClass}" style="font-size:12.5px; padding:4px 10px;">${bandClass.toUpperCase()} RISK</span>
+            <div style="display:flex; gap:6px; align-items:center;">
+              ${decisionTag(scored.decision_recommendation)}
+              <span class="tag ${bandClass}" style="font-size:12px;">${bandClass.toUpperCase()}</span>
+            </div>
           </div>
 
           <div class="threshold-meter">
@@ -1889,13 +2704,18 @@
             </div>
             <div class="threshold-scale">
               <span>0%</span>
-              <span>25% (Moderate)</span>
-              <span>50% (High)</span>
+              <span>25% (Review)</span>
+              <span>50% (Decline)</span>
               <span>100%</span>
             </div>
           </div>
 
-          <div class="muted" style="font-size:12.5px; margin-top:10px;">${escapeHtml(scored.explanation_summary || "")}</div>
+          ${reasons.length > 0 ? `
+            <div class="decision-box" style="display:block;">
+              <strong style="font-size:12px;">Adverse Action / Underwriting Factors</strong>
+              <ul class="reason-list">${reasons.map(r => `<li>${escapeHtml(r)}</li>`).join("")}</ul>
+            </div>
+          ` : `<div class="muted" style="font-size:12.5px; margin-top:10px;">${escapeHtml(scored.explanation_summary || "")}</div>`}
         </div>
         <div>${driversHtml}</div>
       `;
@@ -1928,7 +2748,7 @@
           body: JSON.stringify(payload),
         });
         renderExplanation(scored);
-        showBanner(`Scored ${scored.counterparty_name}: ${fmtPct(scored.default_probability)} (${scored.risk_band}).`, "ok");
+        showBanner(`Scored ${scored.counterparty_name}: ${fmtPct(scored.default_probability)} (${scored.decision_recommendation}).`, "ok");
         await refreshAll();
       } catch (err) {
         showBanner(`Scoring failed: ${err.message}`, "error");
@@ -1936,6 +2756,249 @@
         btn.disabled = false;
         btn.textContent = "Score & Explain";
       }
+    }
+
+    async function submitGmscScore(event) {
+      event.preventDefault();
+      showBanner("");
+      const btn = document.getElementById("gmsc-submit-btn");
+      btn.disabled = true;
+      btn.textContent = "Scoring...";
+
+      const formData = new FormData(event.target);
+      const intFields = new Set([
+        "age",
+        "NumberOfTime30-59DaysPastDueNotWorse",
+        "NumberOfOpenCreditLinesAndLoans",
+        "NumberOfTimes90DaysLate",
+        "NumberRealEstateLoansOrLines",
+        "NumberOfTime60-89DaysPastDueNotWorse",
+      ]);
+      const floatFields = new Set([
+        "RevolvingUtilizationOfUnsecuredLines",
+        "DebtRatio",
+        "MonthlyIncome",
+        "NumberOfDependents",
+      ]);
+      const payload = {};
+      for (const [k, v] of formData.entries()) {
+        const trimmed = String(v).trim();
+        if (intFields.has(k)) {
+          payload[k] = Number.parseInt(trimmed, 10);
+        } else if (floatFields.has(k)) {
+          payload[k] = trimmed === "" ? null : Number.parseFloat(trimmed);
+        } else {
+          payload[k] = trimmed;
+        }
+      }
+
+      try {
+        const scored = await fetchJson("/score/gmsc", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        renderExplanation(scored);
+        showBanner(`Scored ${scored.counterparty_name} via 150k LightGBM: ${fmtPct(scored.default_probability)} (${scored.decision_recommendation}).`, "ok");
+        await refreshAll();
+      } catch (err) {
+        showBanner(`Consumer scoring failed: ${err.message}`, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Score Consumer Profile";
+      }
+    }
+
+    function loadSampleBatchCsv() {
+      const ds = document.getElementById("batch-dataset-select").value;
+      document.getElementById("batch-csv-textarea").value = SAMPLE_CSV[ds] || "";
+    }
+
+    async function handleBatchFileUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      document.getElementById("batch-csv-textarea").value = await file.text();
+    }
+
+    function downloadBatchCsv() {
+      if (!state.lastBatchCsvOutput) return;
+      const blob = new Blob([state.lastBatchCsvOutput], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `scored_batch_${document.getElementById("batch-dataset-select").value}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function submitBatchCsv() {
+      const ds = document.getElementById("batch-dataset-select").value;
+      const csvText = document.getElementById("batch-csv-textarea").value.trim();
+      if (!csvText) {
+        showBanner("Paste or upload a CSV payload first.", "error");
+        return;
+      }
+      const btn = document.getElementById("batch-run-btn");
+      btn.disabled = true;
+      btn.textContent = "Processing...";
+      try {
+        const res = await fetchJson("/score/batch-csv", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ dataset: ds, csv_content: csvText }),
+        });
+        state.lastBatchCsvOutput = res.csv_output || "";
+        document.getElementById("batch-download-btn").style.display = res.scored_count > 0 ? "inline-flex" : "none";
+        document.getElementById("batch-results-card").style.display = "block";
+        document.getElementById("batch-summary-line").textContent =
+          `Scored ${res.scored_count} rows (${res.error_count} errors) in ${res.elapsed_ms} ms · Avg PD ${fmtPct(res.summary.average_probability)} · High=${res.summary.high}, Moderate=${res.summary.moderate}, Low=${res.summary.low}`;
+        document.getElementById("batch-results-tbody").innerHTML = (res.results || []).map(r => `
+          <tr>
+            <td class="mono">#${r.score_id}</td>
+            <td><strong>${escapeHtml(r.counterparty_name)}</strong></td>
+            <td class="align-right tabular">${fmtPct(r.default_probability)}</td>
+            <td><span class="tag ${escapeHtml(r.risk_band)}">${escapeHtml(r.risk_band)}</span></td>
+            <td>${decisionTag(r.decision)}</td>
+            <td class="mono">${escapeHtml(r.model_version)}</td>
+          </tr>
+        `).join("") || `<tr><td colspan="6" class="muted" style="text-align:center;">No valid rows scored.</td></tr>`;
+        showBanner(`Batch scored ${res.scored_count} rows (${res.error_count} validation errors).`, res.error_count > 0 && res.scored_count === 0 ? "error" : "ok");
+        await refreshAll();
+      } catch (err) {
+        showBanner(`Batch scoring failed: ${err.message}`, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Run Batch Scoring";
+      }
+    }
+
+    function renderCalibrationSvg(calRel) {
+      if (!calRel || !calRel.calibrated_curve || calRel.calibrated_curve.length === 0) {
+        return `<div class="empty-state">Calibration curve points not present in metrics.json.</div>`;
+      }
+      const w = 440, h = 230, pad = 34;
+      const sx = v => (pad + Number(v) * (w - 2 * pad)).toFixed(1);
+      const sy = v => (h - pad - Number(v) * (h - 2 * pad)).toFixed(1);
+      const toPoints = pts => (pts || []).map(p => `${sx(p.mean_predicted)},${sy(p.observed_default_rate)}`).join(" ");
+      const rawPts = calRel.uncalibrated_curve || [];
+      const calPts = calRel.calibrated_curve || [];
+      return `
+        <svg class="svg-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Calibration reliability curve">
+          <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${pad}" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="4,4" />
+          <rect x="${pad}" y="${pad}" width="${w - 2 * pad}" height="${h - 2 * pad}" fill="none" stroke="#E2E8F0" stroke-width="1" />
+          ${rawPts.length > 1 ? `<polyline fill="none" stroke="#94A3B8" stroke-width="2" stroke-dasharray="5,4" points="${toPoints(rawPts)}" />` : ""}
+          <polyline fill="none" stroke="#2563EB" stroke-width="2.5" points="${toPoints(calPts)}" />
+          ${calPts.map(p => `<circle cx="${sx(p.mean_predicted)}" cy="${sy(p.observed_default_rate)}" r="3.5" fill="#2563EB" />`).join("")}
+          <text x="${w / 2}" y="${h - 8}" text-anchor="middle" font-size="11" fill="#64748B">Mean Predicted Probability</text>
+          <text x="12" y="${h / 2}" text-anchor="middle" font-size="11" fill="#64748B" transform="rotate(-90 12 ${h / 2})">Observed Default Rate</text>
+        </svg>
+        <div class="chart-legend">
+          <span class="legend-item"><span class="legend-swatch" style="background:#2563EB;"></span>Calibrated (Brier ${Number(calRel.calibrated_brier).toFixed(4)})</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#94A3B8;"></span>Uncalibrated (Brier ${Number(calRel.uncalibrated_brier).toFixed(4)})</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#CBD5E1;"></span>Perfect Calibration (y = x)</span>
+        </div>
+      `;
+    }
+
+    function renderDecileRows(deciles) {
+      if (!deciles || deciles.length === 0) {
+        return `<div class="empty-state">Retrain model to generate decile lift diagnostics.</div>`;
+      }
+      return `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Decile</th>
+                <th class="align-right">Count</th>
+                <th class="align-right">Default Rate</th>
+                <th class="align-right">Cum Capture</th>
+                <th class="align-right">Lift</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${deciles.map(d => `
+                <tr>
+                  <td class="mono">D${d.decile}</td>
+                  <td class="align-right tabular">${d.count}</td>
+                  <td class="align-right tabular">${fmtPct(d.default_rate, 1)}</td>
+                  <td class="align-right tabular">${fmtPct(d.cumulative_capture_rate, 1)}</td>
+                  <td class="align-right tabular"><strong>${Number(d.lift).toFixed(2)}x</strong></td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    async function switchDriftDataset(dataset) {
+      state.driftDataset = dataset;
+      try {
+        state.driftReport = await fetchJson(`/monitoring/drift?dataset=${encodeURIComponent(dataset)}`);
+        renderModelGovernance();
+      } catch (err) {
+        showBanner(`Unable to load drift telemetry: ${err.message}`, "error");
+      }
+    }
+
+    function renderDriftSection() {
+      const dr = state.driftReport;
+      if (!dr) return `<div class="empty-state">Drift telemetry unavailable.</div>`;
+      const badgeClass = dr.status === "drift_detected" ? "high" : dr.status === "watch" ? "moderate" : dr.status === "stable" ? "low" : "";
+      const rows = (dr.features || []).slice(0, 8);
+      return `
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="section-title">Live Input Drift Monitor (PSI)</h2>
+              <p class="section-desc">Comparing recent live <span class="mono">/score</span> requests against training quantile bins (Samples: ${dr.sample_size})</p>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <div class="segmented">
+                <button type="button" class="${state.driftDataset === 'german' ? 'active' : ''}" onclick="switchDriftDataset('german')">German</button>
+                <button type="button" class="${state.driftDataset === 'gmsc' ? 'active' : ''}" onclick="switchDriftDataset('gmsc')">GMSC</button>
+              </div>
+              <span class="tag ${badgeClass}">${escapeHtml(dr.status)} (Max PSI ${Number(dr.max_psi || 0).toFixed(4)})</span>
+            </div>
+          </div>
+          ${rows.length === 0 ? `
+            <div class="empty-state">
+              ${!dr.baseline_available
+                ? "Reference quantile bins missing. Run `python -m src.train` to generate `feature_reference_bins.json`."
+                : `Collect at least ${dr.min_samples_required || 5} live ${escapeHtml(dr.dataset)} scores via API or batch CSV to compute Population Stability Index.`}
+            </div>
+          ` : `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Numeric Feature</th>
+                    <th class="align-right">Train Mean</th>
+                    <th class="align-right">Live Mean</th>
+                    <th class="align-right">PSI</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rows.map(f => {
+                    const cls = f.status === "drift_detected" ? "high" : f.status === "watch" ? "moderate" : "low";
+                    return `
+                      <tr>
+                        <td class="mono">${escapeHtml(f.feature)}</td>
+                        <td class="align-right tabular">${Number(f.reference_mean).toFixed(2)}</td>
+                        <td class="align-right tabular">${Number(f.live_mean).toFixed(2)}</td>
+                        <td class="align-right tabular"><strong>${Number(f.psi).toFixed(4)}</strong></td>
+                        <td><span class="tag ${cls}">${escapeHtml(f.status)}</span></td>
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          `}
+        </div>
+      `;
     }
 
     function renderModelGovernance() {
@@ -1948,6 +3011,8 @@
       const m = state.modelInfo.metrics;
       const benchmarks = state.modelInfo.benchmarks || {};
       const gmsc = benchmarks.gmsc || null;
+      const ci = m.confidence_intervals_95 || {};
+      const aucCi = ci.roc_auc ? `95% CI [${Number(ci.roc_auc.lower).toFixed(3)}, ${Number(ci.roc_auc.upper).toFixed(3)}]` : `5-fold CV: ${m.cv_roc_auc ? Number(m.cv_roc_auc[m.selected_model]).toFixed(4) : "-"}`;
       const gmscBenchmarkRows = gmsc && gmsc.model_benchmark
         ? Object.entries(gmsc.model_benchmark)
             .sort((a, b) => Number(b[1].cv_roc_auc) - Number(a[1].cv_roc_auc))
@@ -1971,6 +3036,7 @@
       const globals = state.modelInfo.top_global_features || [];
       const maxImp = Math.max(...globals.map(g => Math.abs(g.importance_mean)), 0.01);
       const fairness = m.fairness_by_age_group || {};
+      const fairnessAuc = m.fairness_roc_auc_by_age || {};
       const benchmark = m.model_benchmark || {};
       const benchmarkRows = Object.entries(benchmark)
         .sort((a, b) => Number(b[1].cv_roc_auc) - Number(a[1].cv_roc_auc))
@@ -1993,6 +3059,7 @@
         <tr>
           <td><strong>${escapeHtml(group)}</strong></td>
           <td class="align-right tabular">${fmtPct(stats.default_rate)}</td>
+          <td class="align-right tabular">${fairnessAuc[group] ? Number(fairnessAuc[group].roc_auc).toFixed(4) : "-"}</td>
           <td class="align-right tabular">${fmtPct(stats.true_positive_rate)}</td>
           <td class="align-right tabular">${fmtPct(stats.false_positive_rate)}</td>
         </tr>
@@ -2003,24 +3070,47 @@
           <div class="kpi-card">
             <div class="kpi-label">Selected Model</div>
             <div class="kpi-value" style="font-size:20px; padding-top:4px;">${escapeHtml(m.selected_model)}</div>
-            <div class="kpi-context">Calibration: ${escapeHtml(m.calibration_method || "none")}</div>
+            <div class="kpi-context">Cost-Opt Threshold: ${m.cost_optimal_threshold !== undefined ? Number(m.cost_optimal_threshold).toFixed(3) : "-"}</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label">Test ROC-AUC</div>
             <div class="kpi-value">${Number(m.test_roc_auc).toFixed(4)}</div>
-            <div class="kpi-context">5-fold CV: ${m.cv_roc_auc ? Number(m.cv_roc_auc[m.selected_model]).toFixed(4) : "-"}</div>
+            <div class="kpi-context">${aucCi}</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">Average Precision</div>
-            <div class="kpi-value">${Number(m.test_average_precision).toFixed(4)}</div>
-            <div class="kpi-context">Test F1 @ 0.50: ${Number(m.test_f1).toFixed(4)}</div>
+            <div class="kpi-label">Gini / KS Separation</div>
+            <div class="kpi-value">${m.test_gini !== undefined ? Number(m.test_gini).toFixed(3) : "-"} / ${m.test_ks_statistic !== undefined ? Number(m.test_ks_statistic).toFixed(3) : "-"}</div>
+            <div class="kpi-context">KS Cutoff: ${m.ks_threshold !== undefined ? Number(m.ks_threshold).toFixed(3) : "-"}</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">Calibrated Brier Score</div>
+            <div class="kpi-label">Calibrated Brier / ECE</div>
             <div class="kpi-value">${m.test_brier_score !== undefined ? Number(m.test_brier_score).toFixed(4) : "-"}</div>
-            <div class="kpi-context">Uncalibrated: ${m.uncalibrated_test_brier_score !== undefined ? Number(m.uncalibrated_test_brier_score).toFixed(4) : "-"}</div>
+            <div class="kpi-context">ECE: ${m.test_ece !== undefined ? Number(m.test_ece).toFixed(4) : "-"} (Raw Brier ${m.uncalibrated_test_brier_score !== undefined ? Number(m.uncalibrated_test_brier_score).toFixed(4) : "-"})</div>
           </div>
         </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="section-title">Calibration Reliability Curve</h2>
+                <p class="section-desc">Quantile predicted PD vs actual observed default frequency</p>
+              </div>
+            </div>
+            ${renderCalibrationSvg(m.calibration_reliability)}
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="section-title">Score Decile Lift &amp; Capture</h2>
+                <p class="section-desc">Top-scored decile concentration and cumulative default capture</p>
+              </div>
+            </div>
+            ${renderDecileRows(m.decile_lift)}
+          </div>
+        </div>
+
+        ${renderDriftSection()}
 
         ${benchmarkRows ? `
           <div class="card">
@@ -2108,7 +3198,7 @@
             <div class="card-header">
               <div>
                 <h2 class="section-title">Age-Group Fairness Diagnostic</h2>
-                <p class="section-desc">Evaluated on held-out test set at 50% probability threshold</p>
+                <p class="section-desc">Subgroup discrimination (ROC-AUC) and thresholded parity metrics</p>
               </div>
             </div>
             <div class="table-wrap">
@@ -2116,7 +3206,8 @@
                 <thead>
                   <tr>
                     <th>Age Segment</th>
-                    <th class="align-right">Base Default Rate</th>
+                    <th class="align-right">Base Rate</th>
+                    <th class="align-right">ROC-AUC</th>
                     <th class="align-right">TPR</th>
                     <th class="align-right">FPR</th>
                   </tr>
@@ -2124,12 +3215,584 @@
                 <tbody>${fairnessRows}</tbody>
               </table>
             </div>
-            <p class="section-desc" style="margin-top: 14px;">
-              Monitor numeric drift continuously via <span class="mono">python -m src.monitoring</span> (PSI) before retraining or updating underwriting policy thresholds.
-            </p>
           </div>
         </div>
       `;
+    }
+
+    function renderPolicyPanel() {
+      const modEl = document.getElementById("pol-mod");
+      const highEl = document.getElementById("pol-high");
+      const lgdEl = document.getElementById("pol-lgd");
+      const hookEl = document.getElementById("pol-webhook");
+      if (!modEl || !state.policy) return;
+      modEl.value = Math.round(Number(state.policy.moderate_pd_threshold ?? 0.25) * 100);
+      highEl.value = Math.round(Number(state.policy.high_pd_threshold ?? 0.50) * 100);
+      lgdEl.value = Math.round(Number(state.policy.lgd ?? 0.45) * 100);
+      hookEl.value = state.policy.webhook_url || "";
+    }
+
+    async function savePolicySettings() {
+      const modPct = Number(document.getElementById("pol-mod").value);
+      const highPct = Number(document.getElementById("pol-high").value);
+      const lgdPct = Number(document.getElementById("pol-lgd").value);
+      const webhookUrl = document.getElementById("pol-webhook").value.trim();
+      try {
+        await fetchJson("/policy", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            moderate_pd_threshold: modPct / 100.0,
+            high_pd_threshold: highPct / 100.0,
+            lgd: lgdPct / 100.0,
+            webhook_url: webhookUrl,
+          }),
+        });
+        showBanner(`Saved underwriting policy (Review >= ${modPct}%, Decline >= ${highPct}%, LGD ${lgdPct}%).`, "ok");
+        await refreshAll();
+      } catch (err) {
+        showBanner(`Policy update failed: ${err.message}`, "error");
+      }
+    }
+
+    function applyStressPreset(pdMult, expPct, lgdFrac) {
+      document.getElementById("shock-pd-mult").value = pdMult;
+      document.getElementById("shock-exp-pct").value = expPct;
+      document.getElementById("shock-lgd").value = Math.round(lgdFrac * 100);
+      runPortfolioStressTest();
+    }
+
+    async function runPortfolioStressTest() {
+      const pdMult = Number(document.getElementById("shock-pd-mult").value);
+      const expPct = Number(document.getElementById("shock-exp-pct").value);
+      const lgdFrac = Number(document.getElementById("shock-lgd").value) / 100.0;
+      const outEl = document.getElementById("stress-test-results");
+      const metaEl = document.getElementById("stress-test-summary-meta");
+      try {
+        const res = await fetchJson("/reports/stress-test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pd_multiplier: pdMult, exposure_shock_pct: expPct, stressed_lgd: lgdFrac }),
+        });
+        const b = res.baseline;
+        const s = res.stressed;
+        metaEl.textContent = `EL Shock: +${fmtMoney(s.delta_expected_loss)} (+${s.el_increase_pct}%) · Newly Flagged: ${s.newly_flagged_count}`;
+        outEl.innerHTML = `
+          <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:8px; margin-bottom:10px;">
+            <div class="result-summary-box" style="margin:0; padding:10px;">
+              <div class="muted" style="font-size:11px;">Baseline EL</div>
+              <strong class="tabular">${fmtMoney(b.total_expected_loss)}</strong>
+            </div>
+            <div class="result-summary-box" style="margin:0; padding:10px;">
+              <div class="muted" style="font-size:11px;">Stressed EL</div>
+              <strong class="tabular" style="color:var(--error);">${fmtMoney(s.total_expected_loss)}</strong>
+            </div>
+            <div class="result-summary-box" style="margin:0; padding:10px;">
+              <div class="muted" style="font-size:11px;">Capital Delta (&Delta;EL)</div>
+              <strong class="tabular">+${fmtMoney(s.delta_expected_loss)}</strong>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Top Impacted Entity</th>
+                  <th class="align-right">PD Shock</th>
+                  <th class="align-right">&Delta;EL</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${(res.impacted_counterparties || []).slice(0, 5).map(row => `
+                  <tr>
+                    <td><strong>${escapeHtml(row.counterparty_name)}</strong>${row.newly_flagged ? ' <span class="tag high">New Alert</span>' : ''}</td>
+                    <td class="align-right tabular">${fmtPct(row.base_pd, 1)} &rarr; ${fmtPct(row.stressed_pd, 1)}</td>
+                    <td class="align-right tabular"><strong>+${fmtMoney(row.delta_expected_loss)}</strong></td>
+                  </tr>
+                `).join("") || `<tr><td colspan="3" class="muted" style="text-align:center;">Score portfolio entities first to project PD shocks.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } catch (err) {
+        showBanner(`Stress test failed: ${err.message}`, "error");
+      }
+    }
+
+    async function loadSampleB2BCsv() {
+      try {
+        const res = await fetchJson("/models/sample-csv");
+        document.getElementById("custom-model-name").value = res.display_name || "B2B Trade Credit Risk Model";
+        document.getElementById("custom-target-col").value = res.target_column || "defaulted";
+        document.getElementById("custom-csv-textarea").value = res.csv_content || "";
+        showBanner("Loaded B2B Trade-Credit sample CSV (150 accounts). Click 'Train & Deploy Model' to build a custom calibrated API.", "ok");
+      } catch (err) {
+        showBanner(`Failed to load sample CSV: ${err.message}`, "error");
+      }
+    }
+
+    async function handleCustomCsvUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const text = await file.text();
+      document.getElementById("custom-csv-textarea").value = text;
+      const stem = file.name.replace(/\.csv$/i, "").replace(/[_-]+/g, " ");
+      if (stem) document.getElementById("custom-model-name").value = stem;
+    }
+
+    async function trainCustomModel() {
+      const displayName = document.getElementById("custom-model-name").value.trim();
+      const targetCol = document.getElementById("custom-target-col").value.trim();
+      const csvContent = document.getElementById("custom-csv-textarea").value.trim();
+      if (!displayName || !targetCol || !csvContent) {
+        showBanner("Provide a model name, binary target column, and CSV payload.", "error");
+        return;
+      }
+      const btn = document.getElementById("custom-train-btn");
+      btn.disabled = true;
+      btn.textContent = "Training & Calibrating...";
+      try {
+        const trained = await fetchJson("/models/train-csv", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ display_name: displayName, target_column: targetCol, csv_content: csvContent }),
+        });
+        state.selectedCustomSlug = trained.slug;
+        showBanner(
+          `Deployed '${trained.display_name}' (${trained.selected_model}, Test AUC ${trained.metrics.test_roc_auc}) at /models/${trained.slug}/score.`,
+          "ok"
+        );
+        await refreshAll();
+      } catch (err) {
+        showBanner(`Custom model training failed: ${err.message}`, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Train & Deploy Model";
+      }
+    }
+
+    function selectCustomModel(slug) {
+      state.selectedCustomSlug = slug;
+      renderCustomModelsStudio();
+    }
+
+    async function deleteCustomModelEntry(slug, event) {
+      event.stopPropagation();
+      try {
+        await fetchJson(`/models/${encodeURIComponent(slug)}`, { method: "DELETE" });
+        showBanner(`Deleted custom model '${slug}'.`, "ok");
+        await refreshAll();
+      } catch (err) {
+        showBanner(`Delete failed: ${err.message}`, "error");
+      }
+    }
+
+    function renderCustomModelsStudio() {
+      const listEl = document.getElementById("custom-models-list");
+      const formEl = document.getElementById("custom-scorer-panel");
+      const subEl = document.getElementById("custom-scorer-subtitle");
+      const targetSel = document.getElementById("snippet-target-select");
+      if (!listEl || !formEl) return;
+
+      if (targetSel) {
+        const prev = targetSel.value;
+        targetSel.innerHTML = [
+          `<option value="german">Commercial SME (/score)</option>`,
+          `<option value="gmsc">Consumer 150k (/score/gmsc)</option>`,
+          ...state.customModels.map(m => `<option value="custom:${escapeHtml(m.slug)}">${escapeHtml(m.display_name)} (/models/${escapeHtml(m.slug)}/score)</option>`),
+        ].join("");
+        if ([...targetSel.options].some(o => o.value === prev)) {
+          targetSel.value = prev;
+        } else if (state.selectedCustomSlug) {
+          targetSel.value = `custom:${state.selectedCustomSlug}`;
+        }
+      }
+
+      if (state.customModels.length === 0) {
+        listEl.innerHTML = `<div class="empty-state">No custom models trained yet. Load the B2B Trade-Credit sample above and click Train &amp; Deploy Model.</div>`;
+        formEl.innerHTML = `<div class="empty-state">Train or select a custom model to auto-generate its interactive scoring form.</div>`;
+        subEl.textContent = "Select a custom model on the left to generate its live form and local driver explanations";
+        renderApiSnippet();
+        return;
+      }
+
+      listEl.innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Model / Endpoint</th>
+                <th class="align-right">AUC / Gini</th>
+                <th class="align-right">Rows</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${state.customModels.map(m => {
+                const selected = m.slug === state.selectedCustomSlug ? " selected" : "";
+                const info = m.metrics?.dataset_info || {};
+                return `
+                  <tr class="selectable${selected}" onclick="selectCustomModel('${escapeHtml(m.slug)}')">
+                    <td>
+                      <strong>${escapeHtml(m.display_name)}</strong>
+                      <div class="mono muted" style="font-size:11.5px;">POST /models/${escapeHtml(m.slug)}/score</div>
+                    </td>
+                    <td class="align-right tabular"><strong>${Number(m.metrics.test_roc_auc).toFixed(3)}</strong> / ${Number(m.metrics.test_gini).toFixed(3)}</td>
+                    <td class="align-right tabular">${info.n_rows ?? "-"}</td>
+                    <td class="align-right"><button type="button" class="btn btn-sm" onclick="deleteCustomModelEntry('${escapeHtml(m.slug)}', event)">Remove</button></td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      const active = state.customModels.find(m => m.slug === state.selectedCustomSlug) || state.customModels[0];
+      subEl.textContent = `${active.display_name} (${active.selected_model}) · Test AUC ${Number(active.metrics.test_roc_auc).toFixed(4)} · ECE ${Number(active.metrics.test_ece).toFixed(4)}`;
+
+      formEl.innerHTML = `
+        <form id="custom-score-form" onsubmit="submitCustomScore(event)">
+          <div class="form-grid">
+            <div class="field full">
+              <label for="c-counterparty_name">Account / Counterparty Name</label>
+              <input id="c-counterparty_name" name="counterparty_name" value="${escapeHtml(active.display_name)} Evaluation Account" required />
+            </div>
+            ${(active.feature_schema || []).map(f => {
+              if (f.type === "categorical") {
+                const opts = (f.options || []).map(o =>
+                  `<option value="${escapeHtml(o)}" ${o === f.default ? "selected" : ""}>${escapeHtml(o)}</option>`
+                ).join("");
+                return `
+                  <div class="field">
+                    <label for="cf-${escapeHtml(f.name)}">${escapeHtml(f.label)}</label>
+                    <select id="cf-${escapeHtml(f.name)}" data-custom-field="${escapeHtml(f.name)}">${opts}</select>
+                  </div>
+                `;
+              }
+              return `
+                <div class="field">
+                  <label for="cf-${escapeHtml(f.name)}">${escapeHtml(f.label)}</label>
+                  <input id="cf-${escapeHtml(f.name)}" data-custom-field="${escapeHtml(f.name)}" type="number" step="any" value="${escapeHtml(f.default)}" />
+                </div>
+              `;
+            }).join("")}
+          </div>
+          <div class="form-footer">
+            <span class="section-desc">Writes to portfolio &amp; runs live driver sensitivity</span>
+            <button type="submit" class="btn btn-primary btn-sm" id="custom-score-submit-btn">Score with Custom Model</button>
+          </div>
+        </form>
+      `;
+      renderApiSnippet();
+    }
+
+    async function submitCustomScore(event) {
+      event.preventDefault();
+      const active = state.customModels.find(m => m.slug === state.selectedCustomSlug);
+      if (!active) return;
+      const btn = document.getElementById("custom-score-submit-btn");
+      btn.disabled = true;
+      btn.textContent = "Scoring...";
+      const cpName = document.getElementById("c-counterparty_name").value.trim();
+      const features = {};
+      for (const spec of active.feature_schema || []) {
+        const el = document.querySelector(`[data-custom-field="${CSS.escape(spec.name)}"]`);
+        if (!el) continue;
+        if (spec.type === "numeric") {
+          const val = el.value.trim();
+          features[spec.name] = val === "" ? null : Number.parseFloat(val);
+        } else {
+          features[spec.name] = el.value;
+        }
+      }
+      try {
+        const scored = await fetchJson(`/models/${encodeURIComponent(active.slug)}/score`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ counterparty_name: cpName, features }),
+        });
+        document.getElementById("custom-score-badge").textContent = `Score #${scored.score_id}`;
+        const pct = (Number(scored.default_probability) * 100).toFixed(2);
+        const drivers = (scored.top_drivers || []).map(d => `
+          <div class="audit-item" style="display:flex; justify-content:space-between; gap:8px;">
+            <span><strong>${escapeHtml(d.label)}</strong> (${escapeHtml(d.display_value)})</span>
+            <span class="mono" style="color:${d.impact > 0 ? "var(--error)" : "var(--success)"};">${d.impact > 0 ? "+" : ""}${(d.impact * 100).toFixed(2)}% PD</span>
+          </div>
+        `).join("");
+        document.getElementById("custom-score-result").innerHTML = `
+          <div class="result-summary-box" style="margin-bottom:0;">
+            <div class="result-top">
+              <div>
+                <div class="muted" style="font-size:12px;">${escapeHtml(scored.counterparty_name)} &middot; <span class="mono">${escapeHtml(scored.model_version)}</span></div>
+                <div class="result-pd">${pct}%</div>
+              </div>
+              <div style="display:flex; gap:6px;">
+                ${decisionTag(scored.decision_recommendation)}
+                <span class="tag ${escapeHtml(scored.risk_band)}">${escapeHtml(scored.risk_band).toUpperCase()}</span>
+              </div>
+            </div>
+            <div style="margin-top:8px;">${drivers || `<span class="muted">${escapeHtml(scored.explanation_summary)}</span>`}</div>
+          </div>
+        `;
+        showBanner(`Scored '${scored.counterparty_name}' via custom model '${active.display_name}': ${pct}% PD.`, "ok");
+        await refreshAll();
+      } catch (err) {
+        showBanner(`Custom scoring failed: ${err.message}`, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Score with Custom Model";
+      }
+    }
+
+    function setSnippetLang(lang, btn) {
+      state.snippetLang = lang;
+      btn.parentElement.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderApiSnippet();
+    }
+
+    function renderApiSnippet() {
+      const box = document.getElementById("api-snippet-box");
+      const sel = document.getElementById("snippet-target-select");
+      if (!box || !sel) return;
+      const base = window.location.origin;
+      const target = sel.value;
+      let path = "/score";
+      let payload = {
+        counterparty_name: "Acme Freight Corp",
+        checking_status: "A11",
+        duration_months: 24,
+        credit_history: "A34",
+        purpose: "A43",
+        credit_amount: 3500,
+        savings_status: "A61",
+        employment: "A73",
+        installment_rate: 3,
+        personal_status_sex: "A93",
+        other_debtors: "A101",
+        residence_since: 2,
+        property_magnitude: "A121",
+        age_years: 35,
+        other_installment_plans: "A143",
+        housing: "A152",
+        existing_credits: 1,
+        job: "A173",
+        num_dependents: 1,
+        telephone: "A192",
+        foreign_worker: "A201",
+      };
+      if (target === "gmsc") {
+        path = "/score/gmsc";
+        payload = {
+          counterparty_name: "Consumer #101",
+          RevolvingUtilizationOfUnsecuredLines: 0.45,
+          age: 36,
+          "NumberOfTime30-59DaysPastDueNotWorse": 1,
+          DebtRatio: 0.42,
+          MonthlyIncome: 5200,
+          NumberOfOpenCreditLinesAndLoans: 7,
+          NumberOfTimes90DaysLate: 0,
+          NumberRealEstateLoansOrLines: 1,
+          "NumberOfTime60-89DaysPastDueNotWorse": 0,
+          NumberOfDependents: 1,
+        };
+      } else if (target.startsWith("custom:")) {
+        const slug = target.split(":", 2)[1];
+        const meta = state.customModels.find(m => m.slug === slug);
+        path = `/models/${slug}/score`;
+        const featObj = {};
+        if (meta) {
+          for (const spec of meta.feature_schema || []) {
+            featObj[spec.name] = spec.default;
+          }
+        }
+        payload = { counterparty_name: "Customer Account #42", features: featObj };
+      }
+
+      const jsonStr = JSON.stringify(payload, null, 2);
+      const url = `${base}${path}`;
+      const authHeader = state.modelInfo.auth_enabled ? `  -H "X-API-Key: $CREDIT_RISK_API_KEY" \\\n` : "";
+
+      if (state.snippetLang === "python") {
+        box.textContent = `import requests\n\nresp = requests.post(\n    "${url}",\n    json=${jsonStr},\n    timeout=10,\n)\nresp.raise_for_status()\nprint(resp.json()["default_probability"], resp.json()["decision_recommendation"])`;
+      } else if (state.snippetLang === "csharp") {
+        box.textContent = `using System.Net.Http.Json;\n\nusing var client = new HttpClient();\nvar res = await client.PostAsJsonAsync("${url}", payload);\nres.EnsureSuccessStatusCode();\nvar scored = await res.Content.ReadFromJsonAsync<dynamic>();`;
+      } else {
+        box.textContent = `curl -s -X POST "${url}" \\\n  -H "Content-Type: application/json" \\\n${authHeader}  -d '${jsonStr}'`;
+      }
+    }
+
+    async function copyApiSnippet() {
+      const box = document.getElementById("api-snippet-box");
+      if (!box) return;
+      try {
+        await navigator.clipboard.writeText(box.textContent || "");
+        showBanner("Copied API snippet to clipboard.", "ok");
+      } catch (_) {
+        showBanner("Select text inside the code block to copy.", "ok");
+      }
+    }
+
+    async function resetDemoSandbox() {
+      try {
+        const res = await fetchJson("/demo/reset", { method: "POST" });
+        state.selectedCounterpartyId = null;
+        showBanner(`Sandbox portfolio reset to ${res.counterparties_seeded} seeded counterparties.`, "ok");
+        await refreshAll();
+      } catch (err) {
+        showBanner(`Sandbox reset failed: ${err.message}`, "error");
+      }
+    }
+
+    function renderDispatchHistory() {
+      const tbody = document.getElementById("dispatch-tbody");
+      if (!tbody) return;
+      const items = state.dispatches || [];
+      if (items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="muted" style="text-align:center; padding: 18px;">No alert webhook dispatches recorded yet.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = items.map(d => {
+        const badgeCls = d.status === "sent" ? "low" : d.status === "failed" ? "high" : "moderate";
+        return `
+          <tr>
+            <td class="mono">${escapeHtml(d.created_at)}</td>
+            <td class="mono">${escapeHtml(d.webhook_url)}</td>
+            <td class="align-right tabular">${d.alert_count}</td>
+            <td><span class="tag ${badgeCls}">${escapeHtml(d.status)}</span></td>
+            <td class="muted" style="font-size:12px;">${escapeHtml(d.response_snippet || "-")}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function dispatchAlertWebhook(dryRun) {
+      const urlVal = (document.getElementById("pol-webhook")?.value || "").trim();
+      if (!dryRun && !urlVal) {
+        showBanner("Save or enter a public Alert Webhook URL under Policy first (or use Preview).", "error");
+        return;
+      }
+      try {
+        const res = await fetchJson("/alerts/dispatch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ webhook_url: urlVal || null, dry_run: dryRun }),
+        });
+        const box = document.getElementById("webhook-preview-box");
+        if (box) {
+          box.style.display = "block";
+          box.textContent = JSON.stringify(res.payload, null, 2);
+        }
+        showBanner(`Webhook alert ${res.status} (${res.alert_count} active alerts).`, res.status === "failed" ? "error" : "ok");
+        await refreshAll();
+      } catch (err) {
+        showBanner(`Webhook dispatch failed: ${err.message}`, "error");
+      }
+    }
+
+    function toggleWatchlistDrawer(forceState) {
+      const el = document.getElementById("watchlist-drawer");
+      if (!el) return;
+      const show = forceState !== undefined ? forceState : el.style.display === "none";
+      el.style.display = show ? "block" : "none";
+    }
+
+    async function addSingleCounterparty(event) {
+      event.preventDefault();
+      const name = document.getElementById("new-cp-name").value.trim();
+      const limit = Number(document.getElementById("new-cp-limit").value);
+      const exp = Number(document.getElementById("new-cp-exp").value);
+      try {
+        const res = await fetchJson("/counterparties", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, limit_amount: limit, current_exposure: exp }),
+        });
+        document.getElementById("new-cp-name").value = "";
+        showBanner(`Added ${res.counterparty_name} (Limit ${fmtMoney(res.limit_amount)}).`, "ok");
+        await refreshAll();
+      } catch (err) {
+        showBanner(`Failed to add customer: ${err.message}`, "error");
+      }
+    }
+
+    async function loadSampleWatchlistCsv() {
+      try {
+        const res = await fetchJson("/counterparties/sample-csv");
+        document.getElementById("watchlist-csv-textarea").value = res.csv_content || "";
+      } catch (err) {
+        showBanner(`Failed to load sample watchlist: ${err.message}`, "error");
+      }
+    }
+
+    async function importWatchlistCsv() {
+      const csvText = document.getElementById("watchlist-csv-textarea").value.trim();
+      if (!csvText) {
+        showBanner("Paste or load a customer watchlist CSV first.", "error");
+        return;
+      }
+      try {
+        const res = await fetchJson("/counterparties/import-csv", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ csv_content: csvText }),
+        });
+        showBanner(`Imported ${res.imported_count} counterparties (${res.error_count} row errors).`, "ok");
+        await refreshAll();
+      } catch (err) {
+        showBanner(`Watchlist import failed: ${err.message}`, "error");
+      }
+    }
+
+    function loadCustomBatchFromTraining() {
+      const active = state.customModels.find(m => m.slug === state.selectedCustomSlug);
+      if (!active) {
+        showBanner("Train or select a custom model first.", "error");
+        return;
+      }
+      const cols = ["counterparty_name", ...(active.feature_schema || []).map(s => s.name)];
+      const vals = ["Prospect Account 1", ...(active.feature_schema || []).map(s => s.default)];
+      const valsHigh = ["Prospect Account 2", ...(active.feature_schema || []).map(s => s.type === "numeric" ? Number(s.max || s.default) : s.default)];
+      document.getElementById("custom-batch-textarea").value = [cols.join(","), vals.join(","), valsHigh.join(",")].join("\n");
+    }
+
+    function downloadCustomBatchCsv() {
+      if (!state.lastCustomBatchCsv) return;
+      const blob = new Blob([state.lastCustomBatchCsv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `scored_${state.selectedCustomSlug || "custom"}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function submitCustomBatchCsv() {
+      const active = state.customModels.find(m => m.slug === state.selectedCustomSlug);
+      if (!active) {
+        showBanner("Select or train a custom model first.", "error");
+        return;
+      }
+      const csvText = document.getElementById("custom-batch-textarea").value.trim();
+      if (!csvText) {
+        showBanner("Paste CSV rows or click 'Prefill Sample Rows' first.", "error");
+        return;
+      }
+      try {
+        const res = await fetchJson(`/models/${encodeURIComponent(active.slug)}/score-csv`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ csv_content: csvText }),
+        });
+        state.lastCustomBatchCsv = res.csv_output || "";
+        document.getElementById("custom-batch-dl-btn").style.display = res.scored_count > 0 ? "inline-flex" : "none";
+        document.getElementById("custom-batch-summary").textContent =
+          `Scored ${res.scored_count} account(s) via ${res.model_version} · Avg PD ${fmtPct(res.average_probability)} (${res.error_count} errors).`;
+        showBanner(`Custom batch scored ${res.scored_count} account(s).`, "ok");
+        await refreshAll();
+      } catch (err) {
+        showBanner(`Custom batch scoring failed: ${err.message}`, "error");
+      }
     }
 
     function initRoute() {
