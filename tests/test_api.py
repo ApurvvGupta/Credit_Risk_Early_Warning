@@ -429,3 +429,372 @@ def test_score_returns_per_applicant_explanations_for_sklearn_model(
         for d in body["top_drivers"]
     )
     assert isinstance(body["explanation_summary"], str) and body["explanation_summary"]
+    assert body["decision_recommendation"] in {"approve", "manual_review", "decline"}
+    assert isinstance(body["adverse_action_reasons"], list)
+
+
+def test_counterparty_detail_expected_loss_and_audit_log(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(api, "model", DummyPredictor([0.40, 0.60]))
+    first = client.post("/score", json=valid_application(counterparty_name="Atlas Steel"))
+    assert first.status_code == 200
+    cp_id = first.json()["counterparty_id"]
+
+    # Create limit & exposure, then update exposure with audit note.
+    put1 = client.put(
+        f"/counterparties/{cp_id}/exposure",
+        json={"current_exposure": 100_000.0, "limit_amount": 200_000.0, "note": "Initial line"},
+    )
+    assert put1.status_code == 200
+    assert put1.json()["expected_loss"] == pytest.approx(18_000.0)  # 0.40 * 100k * 0.45
+
+    second = client.post("/score", json=valid_application(counterparty_id=cp_id))
+    assert second.status_code == 200
+    assert second.json()["decision_recommendation"] == "decline"
+
+    put2 = client.put(
+        f"/counterparties/{cp_id}/exposure",
+        json={"current_exposure": 150_000.0, "note": "Q4 draw"},
+    )
+    assert put2.status_code == 200
+    assert put2.json()["expected_loss"] == pytest.approx(40_500.0)  # 0.60 * 150k * 0.45
+
+    detail_resp = client.get(f"/counterparties/{cp_id}")
+    assert detail_resp.status_code == 200
+    detail = detail_resp.json()
+    assert detail["expected_loss"] == pytest.approx(40_500.0)
+    assert len(detail["score_history"]) == 2
+    assert len(detail["audit_log"]) == 2
+    assert detail["audit_log"][0]["note"] == "Q4 draw"
+
+    summary = client.get("/reports/portfolio-summary").json()
+    assert summary["total_exposure"] == pytest.approx(150_000.0)
+    assert summary["total_expected_loss"] == pytest.approx(40_500.0)
+    assert summary["exposure_weighted_pd"] == pytest.approx(0.6)
+
+    audit_resp = client.get("/audit-log")
+    assert audit_resp.status_code == 200
+    assert audit_resp.json()["count"] == 2
+    assert client.get("/counterparties/9999").status_code == 404
+
+
+def test_gmsc_score_batch_csv_and_live_drift(
+    client: TestClient,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import Pipeline
+    from src.datasets import GMSC_NUMERIC
+    from src.monitoring import compute_reference_bins
+    from src.train import make_preprocessor
+
+    class VectorPredictor:
+        def predict_proba(self, frame: pd.DataFrame) -> np.ndarray:
+            p = np.where(frame["credit_amount"].astype(float) > 4000, 0.68, 0.14)
+            return np.column_stack([1.0 - p, p])
+
+    monkeypatch.setattr(api, "model", VectorPredictor())
+
+    # Fit a tiny GMSC pipeline handling missing MonthlyIncome / NumberOfDependents.
+    gmsc_rows = [
+        {
+            "RevolvingUtilizationOfUnsecuredLines": 0.1,
+            "age": 45,
+            "NumberOfTime30-59DaysPastDueNotWorse": 0,
+            "DebtRatio": 0.25,
+            "MonthlyIncome": 6500.0,
+            "NumberOfOpenCreditLinesAndLoans": 6,
+            "NumberOfTimes90DaysLate": 0,
+            "NumberRealEstateLoansOrLines": 1,
+            "NumberOfTime60-89DaysPastDueNotWorse": 0,
+            "NumberOfDependents": 1.0,
+        },
+        {
+            "RevolvingUtilizationOfUnsecuredLines": 1.1,
+            "age": 25,
+            "NumberOfTime30-59DaysPastDueNotWorse": 3,
+            "DebtRatio": 0.9,
+            "MonthlyIncome": np.nan,
+            "NumberOfOpenCreditLinesAndLoans": 10,
+            "NumberOfTimes90DaysLate": 2,
+            "NumberRealEstateLoansOrLines": 0,
+            "NumberOfTime60-89DaysPastDueNotWorse": 2,
+            "NumberOfDependents": np.nan,
+        },
+    ] * 4
+    gmsc_df = pd.DataFrame(gmsc_rows, columns=GMSC_NUMERIC)
+    gmsc_pipe = Pipeline(
+        [("preprocess", make_preprocessor(gmsc_df, numeric_columns=GMSC_NUMERIC)), ("model", LogisticRegression())]
+    )
+    gmsc_pipe.fit(gmsc_df, [0, 1] * 4)
+    monkeypatch.setattr(api, "gmsc_model", gmsc_pipe)
+
+    gmsc_resp = client.post(
+        "/score/gmsc",
+        json={
+            "counterparty_name": "Consumer Missing Income",
+            "RevolvingUtilizationOfUnsecuredLines": 0.95,
+            "age": 27,
+            "NumberOfTime30-59DaysPastDueNotWorse": 2,
+            "DebtRatio": 0.85,
+            "MonthlyIncome": None,
+            "NumberOfOpenCreditLinesAndLoans": 9,
+            "NumberOfTimes90DaysLate": 1,
+            "NumberRealEstateLoansOrLines": 0,
+            "NumberOfTime60-89DaysPastDueNotWorse": 1,
+            "NumberOfDependents": None,
+        },
+    )
+    assert gmsc_resp.status_code == 200
+    gmsc_body = gmsc_resp.json()
+    assert 0.0 <= gmsc_body["default_probability"] <= 1.0
+    assert "gmsc" in gmsc_body["model_version"]
+    assert len(gmsc_body["top_drivers"]) > 0
+
+    # Prepare reference drift bins under tmp_path / MODEL_PATH.
+    import json
+
+    monkeypatch.setattr(api, "MODEL_PATH", tmp_path / "model.joblib")
+    ref_df = pd.DataFrame([valid_application(credit_amount=float(1000 + i * 200)) for i in range(30)])
+    ref_bins = compute_reference_bins(ref_df, numeric_columns=["credit_amount", "duration_months", "age_years"])
+    (tmp_path / "feature_reference_bins.json").write_text(json.dumps(ref_bins), encoding="utf-8")
+
+    # Vectorized JSON batch (2 valid + 1 invalid age).
+    batch_resp = client.post(
+        "/score/batch",
+        json={
+            "dataset": "german",
+            "applications": [
+                valid_application(counterparty_name="Batch Good", credit_amount=1500),
+                valid_application(counterparty_name="Batch Bad", credit_amount=8500),
+                valid_application(counterparty_name="Batch Invalid", age_years=12),
+            ],
+        },
+    )
+    assert batch_resp.status_code == 200
+    batch_data = batch_resp.json()
+    assert batch_data["scored_count"] == 2
+    assert batch_data["error_count"] == 1
+
+    # Batch CSV scoring + live PSI drift check after >= 5 logged rows.
+    header = "counterparty_name," + ",".join(valid_application().keys())
+    csv_lines = [header] + [
+        f"CSV Entity {i}," + ",".join(str(v) for v in valid_application(credit_amount=2000 + i * 500).values())
+        for i in range(4)
+    ]
+    csv_resp = client.post("/score/batch-csv", json={"dataset": "german", "csv_content": "\n".join(csv_lines)})
+    assert csv_resp.status_code == 200
+    assert csv_resp.json()["scored_count"] == 4
+    assert "score_id,counterparty_id,counterparty_name" in csv_resp.json()["csv_output"]
+
+    drift_resp = client.get("/monitoring/drift?dataset=german")
+    assert drift_resp.status_code == 200
+    drift_data = drift_resp.json()
+    assert drift_data["baseline_available"] is True
+    assert drift_data["sample_size"] == 6
+    assert len(drift_data["features"]) > 0
+
+
+def test_optional_api_key_and_legacy_db_migration(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.db import ensure_db_initialized
+
+    # Legacy DB without model_version, decision, exposure_audit_log, scored_feature_logs.
+    legacy_db = tmp_path / "legacy.db"
+    conn = sqlite3.connect(legacy_db)
+    conn.executescript(
+        """
+        CREATE TABLE counterparties (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+        CREATE TABLE credit_scores (id INTEGER PRIMARY KEY, counterparty_id INTEGER NOT NULL, default_probability REAL NOT NULL, risk_band TEXT NOT NULL, scored_at TEXT DEFAULT CURRENT_TIMESTAMP);
+        CREATE TABLE credit_limits (counterparty_id INTEGER PRIMARY KEY, limit_amount REAL NOT NULL, current_exposure REAL NOT NULL DEFAULT 0.0);
+        INSERT INTO counterparties (id, name) VALUES (1, 'Legacy Corp');
+        INSERT INTO credit_scores (counterparty_id, default_probability, risk_band) VALUES (1, 0.42, 'moderate');
+        """
+    )
+    conn.commit()
+    conn.close()
+
+    monkeypatch.setenv("DB_PATH", str(legacy_db))
+    ensure_db_initialized(legacy_db)
+    with db_session(legacy_db) as upgraded:
+        tables = {r[0] for r in upgraded.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        assert {"exposure_audit_log", "scored_feature_logs"} <= tables
+        score_row = upgraded.execute("SELECT model_version, decision FROM credit_scores WHERE id = 1").fetchone()
+        assert score_row["model_version"] == "german:random_forest"
+
+    monkeypatch.setattr(api, "model", DummyPredictor([0.22]))
+    monkeypatch.setenv("API_KEY", "prod-secret-123")
+    with TestClient(api.app) as auth_client:
+        assert auth_client.get("/health").status_code == 200
+        assert auth_client.get("/model-info").json()["auth_enabled"] is True
+        assert auth_client.post("/score", json=valid_application()).status_code == 401
+        assert (
+            auth_client.post("/score", json=valid_application(), headers={"X-API-Key": "wrong"}).status_code == 401
+        )
+        ok_resp = auth_client.post(
+            "/score", json=valid_application(counterparty_name="Authed Co"), headers={"X-API-Key": "prod-secret-123"}
+        )
+        assert ok_resp.status_code == 200
+        assert ok_resp.json()["counterparty_name"] == "Authed Co"
+
+
+def test_policy_stress_test_custom_models_and_executive_brief(
+    client: TestClient,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(api, "MODEL_PATH", tmp_path / "model.joblib")
+    monkeypatch.setattr(api, "model", DummyPredictor([0.40, 0.35]))
+
+    # 1. Score counterparty + set credit limit -> check dynamic policy thresholds & LGD.
+    scored = client.post("/score", json=valid_application(counterparty_name="Trade Partner A")).json()
+    cp_id = scored["counterparty_id"]
+    client.put(f"/counterparties/{cp_id}/exposure", json={"current_exposure": 100_000.0, "limit_amount": 120_000.0})
+
+    default_policy = client.get("/policy").json()
+    assert default_policy["lgd"] == pytest.approx(0.45)
+
+    assert (
+        client.put(
+            "/policy", json={"moderate_pd_threshold": 0.60, "high_pd_threshold": 0.40, "lgd": 0.50}
+        ).status_code
+        == 422
+    )
+    updated_policy = client.put(
+        "/policy",
+        json={"moderate_pd_threshold": 0.20, "high_pd_threshold": 0.35, "lgd": 0.60, "webhook_url": ""},
+    )
+    assert updated_policy.status_code == 200
+    assert updated_policy.json()["lgd"] == pytest.approx(0.60)
+
+    detail = client.get(f"/counterparties/{cp_id}").json()
+    assert detail["expected_loss"] == pytest.approx(24_000.0)  # 0.40 * 100k * 0.60
+    rescored = client.post("/score", json=valid_application(counterparty_id=cp_id)).json()
+    assert rescored["risk_band"] == "high"  # 0.35 now crosses updated high cutoff 0.35
+
+    # 2. Macro recession stress test simulation.
+    stress_resp = client.post(
+        "/reports/stress-test",
+        json={"pd_multiplier": 2.0, "exposure_shock_pct": 25.0, "stressed_lgd": 0.70},
+    )
+    assert stress_resp.status_code == 200
+    stress = stress_resp.json()
+    assert stress["stressed"]["over_limit_count"] == 1  # 100k * 1.25 = 125k > 120k limit
+    assert stress["stressed"]["total_expected_loss"] > stress["baseline"]["total_expected_loss"]
+    assert stress["impacted_counterparties"][0]["counterparty_name"] == "Trade Partner A"
+
+    # 3. BYO-CSV custom model training + single scoring + CSV batch + drift + delete.
+    sample = client.get("/models/sample-csv").json()
+    train_resp = client.post(
+        "/models/train-csv",
+        json={
+            "display_name": "B2B Trade Credit Risk Model",
+            "target_column": sample["target_column"],
+            "csv_content": sample["csv_content"],
+        },
+    )
+    assert train_resp.status_code == 200
+    custom = train_resp.json()
+    slug = custom["slug"]
+    assert len(client.get("/models").json()["models"]) == 1
+
+    single_custom = client.post(
+        f"/models/{slug}/score",
+        json={
+            "counterparty_name": "Custom Account Alpha",
+            "features": {
+                "industry": "Construction",
+                "annual_revenue_usd": 1200000.0,
+                "credit_limit_usd": 150000.0,
+                "current_ar_balance": 145000.0,
+                "utilization_pct": 96.7,
+                "avg_days_past_due": 42,
+                "overdue_invoices_90d": 3,
+                "payment_disputes_12m": 2,
+                "tenure_months": 8,
+            },
+        },
+    )
+    assert single_custom.status_code == 200
+    assert len(single_custom.json()["top_drivers"]) > 0
+    assert single_custom.json()["model_version"].startswith(f"custom:{slug}:")
+
+    csv_lines = sample["csv_content"].strip().splitlines()[:7]
+    csv_custom = client.post(f"/models/{slug}/score-csv", json={"csv_content": "\n".join(csv_lines)})
+    assert csv_custom.status_code == 200
+    assert csv_custom.json()["scored_count"] == 6
+    assert "default_probability" in csv_custom.json()["csv_output"]
+
+    custom_drift = client.get(f"/monitoring/drift?dataset=custom:{slug}")
+    assert custom_drift.status_code == 200
+    assert custom_drift.json()["sample_size"] == 7
+    assert custom_drift.json()["baseline_available"] is True
+
+    # 4. Executive Brief HTML export.
+    brief = client.get("/reports/executive-brief")
+    assert brief.status_code == 200
+    assert "text/html" in brief.headers["content-type"]
+    assert "Trade Partner A" in brief.text
+
+    assert client.delete(f"/models/{slug}").json()["deleted"] is True
+    assert client.get(f"/models/{slug}").status_code == 404
+
+
+def test_watchlist_onboarding_portfolio_csv_webhook_and_demo_reset(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 1. Create single counterparty + limit and import bulk watchlist CSV (with 1 invalid row).
+    created = client.post(
+        "/counterparties",
+        json={"name": "Vanguard Exports", "limit_amount": 200_000.0, "current_exposure": 250_000.0},
+    )
+    assert created.status_code == 200
+    assert created.json()["over_limit"] is True
+
+    sample_wl = client.get("/counterparties/sample-csv").json()["csv_content"]
+    mixed_wl = sample_wl + "\n,100000,5000,Missing name should fail\nBad Limit Corp,-50,100,Negative limit\n"
+    imported = client.post("/counterparties/import-csv", json={"csv_content": mixed_wl})
+    assert imported.status_code == 200
+    assert imported.json()["imported_count"] == 4
+    assert imported.json()["error_count"] == 2
+
+    # 2. Portfolio CSV export contains newly imported accounts.
+    csv_export = client.get("/reports/portfolio.csv")
+    assert csv_export.status_code == 200
+    assert "text/csv" in csv_export.headers["content-type"]
+    assert "Vanguard Exports" in csv_export.text
+    assert "Pacific Semicon Supply" in csv_export.text
+
+    # 3. Dry-run webhook preview logs cleanly; SSRF internal targets return 422; mocked HTTPS succeeds.
+    preview = client.post("/alerts/dispatch", json={"dry_run": True})
+    assert preview.status_code == 200
+    assert preview.json()["status"] == "preview"
+    assert preview.json()["alert_count"] >= 2
+
+    for unsafe_url in ("http://127.0.0.1:8000/hook", "http://169.254.169.254/latest", "ftp://example.com/a"):
+        blocked = client.post("/alerts/dispatch", json={"webhook_url": unsafe_url, "dry_run": False})
+        assert blocked.status_code == 422
+
+    class DummyHttpResponse:
+        status_code = 200
+        text = "ok"
+
+    monkeypatch.setattr(api.httpx, "post", lambda url, json, timeout: DummyHttpResponse())
+    sent = client.post(
+        "/alerts/dispatch", json={"webhook_url": "https://hooks.example.com/credit-alerts", "dry_run": False}
+    )
+    assert sent.status_code == 200
+    assert sent.json()["status"] == "sent"
+    assert client.get("/alerts/dispatches").json()["count"] == 2
+
+    # 4. Sandbox reset restores exactly 10 seeded counterparties.
+    reset_resp = client.post("/demo/reset")
+    assert reset_resp.status_code == 200
+    assert reset_resp.json() == {"reset": True, "counterparties_seeded": 10}
+    assert client.get("/counterparties").json()["count"] == 10
